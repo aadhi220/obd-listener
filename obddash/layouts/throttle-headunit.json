@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "builtin": true,
+  "target": "headunit",
+  "name": "Throttle & pedal sensors",
+  "purpose": "No response to the pedal, limp mode, codes P2135 / P2138 / P0120\u2013P0123: the electronic throttle and its sensors.",
+  "help": "Each pedal and throttle has two sensors that must move together: D with E, A with B. A gap that opens or a jump on one line is a sensor or wiring fault. The commanded throttle should follow the pedal within a fraction of a second, and the measured throttle should follow the command. A throttle that is commanded but doesn't move points at the throttle body.",
+  "canvas": {
+    "w": 1024,
+    "h": 420
+  },
+  "grid": 4,
+  "pages": [
+    {
+      "name": "Throttle & pedal sensors",
+      "widgets": [
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 8,
+          "w": 640,
+          "h": 132,
+          "channels": "pedal_d,pedal_e",
+          "label": "Pedal D / E (%)",
+          "window": 30,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 100,
+          "id": "w0"
+        },
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 144,
+          "w": 640,
+          "h": 132,
+          "channels": "throttle_cmd,throttle,throttle_b",
+          "label": "Throttle: cmd / A / B (%)",
+          "window": 30,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 100,
+          "id": "w1"
+        },
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 280,
+          "w": 640,
+          "h": 132,
+          "channels": "rpm",
+          "label": "RPM",
+          "window": 30,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 6000,
+          "id": "w2"
+        },
+        {
+          "type": "number",
+          "x": 656,
+          "y": 8,
+          "w": 176,
+          "h": 96,
+          "channel": "pedal_d",
+          "label": "Pedal D",
+          "rate": 8,
+          "id": "w3"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 8,
+          "w": 176,
+          "h": 96,
+          "channel": "pedal_e",
+          "label": "Pedal E",
+          "rate": 8,
+          "id": "w4"
+        },
+        {
+          "type": "number",
+          "x": 656,
+          "y": 112,
+          "w": 176,
+          "h": 96,
+          "channel": "throttle_cmd",
+          "label": "Commanded",
+          "rate": 8,
+          "id": "w5"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 112,
+          "w": 176,
+          "h": 96,
+          "channel": "throttle",
+          "label": "Throttle A",
+          "rate": 8,
+          "id": "w6"
+        },
+        {
+          "type": "number",
+          "x": 656,
+          "y": 216,
+          "w": 176,
+          "h": 96,
+          "channel": "throttle_b",
+          "label": "Throttle B",
+          "rate": 8,
+          "id": "w7"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 216,
+          "w": 176,
+          "h": 96,
+          "channel": "rpm",
+          "label": "RPM",
+          "rate": 8,
+          "id": "w8"
+        },
+        {
+          "type": "lamp",
+          "x": 656,
+          "y": 312,
+          "w": 360,
+          "h": 48,
+          "channel": "mil",
+          "label": "Check engine",
+          "onColor": "",
+          "blink": false,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w9"
+        },
+        {
+          "type": "lamp",
+          "x": 656,
+          "y": 364,
+          "w": 360,
+          "h": 48,
+          "channel": "fault_mode",
+          "label": "Fault mode",
+          "onColor": "#f5b74a",
+          "blink": false,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w10"
+        }
+      ]
+    }
+  ]
+}

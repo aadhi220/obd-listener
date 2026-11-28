@@ -1,0 +1,7 @@
+# Gradle / build outputs
+.gradle/
+build/
+app/build/
+local.properties
+app/src/main/assets/layouts/
+/ObdDash.apk

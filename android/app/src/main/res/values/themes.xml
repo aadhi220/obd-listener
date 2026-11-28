@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Phone screens follow the system light/dark setting; colours match Ui.kt and the PC dashboard. -->
+    <style name="Theme.Obd.Phone" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">#0e7490</item>
+        <item name="android:colorPrimary">#f4f4f5</item>
+        <item name="android:colorPrimaryDark">#f4f4f5</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+    <!-- The head unit is always dark: it is used at night in the car. -->
+    <style name="Theme.Obd.Dash" parent="@android:style/Theme.Material.NoActionBar.Fullscreen">
+        <item name="android:colorAccent">#22d3ee</item>
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+    <color name="bg">#f4f4f5</color>
+</resources>

@@ -1,0 +1,49 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# Android build output (rebuild with gradlew; layouts are copied in at build time)
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/app/src/main/assets/layouts/
+android/*.apk
+android/.idea/
+*.iml
+
+# Release signing: never commit keys or their passwords
+android/signing.properties
+*.jks
+*.keystore
+
+# Windows exe build output (packaging/build.ps1)
+/build/
+/dist/
+/release/
+
+# Personal vehicle data: Car Scanner exports contain GPS locations; reports/ holds the car's logs,
+# probe reports and head-unit drive recordings. Kept on this PC only.
+carscanner-export/
+exported_records_*.zip
+reports/
+
+# Local tool settings
+.claude/
+
+# tools/sync_client.py state (pairing keys) and downloads
+sync-client-state.json
+sync-check/
+
+# laptop sync listener state: pairing keys and counters (obddash/sync.py)
+/sync/
+
+# dashboard settings (holds your adapter address)
+/settings.json
+/cache/
+
+# Rust build output
+/target/
+# parity harness output (holds values from your drives)
+/parity/out/

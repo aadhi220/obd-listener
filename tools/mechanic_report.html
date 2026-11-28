@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>O2 Sensor Report</title>
+<style>
+/* Layout: a workshop job sheet. One reading column, findings first, then evidence charts, then the test plan. */
+:root {
+  --bg: #f6f6f3; --panel: #ffffff; --ink: #141413; --ink-2: #4f4e4a; --muted: #85837c;
+  --line: #e2e0d8; --axis: #c3c2b7; --accent: #2a78d6;
+  --good: #0ca30c; --bad: #d03b3b; --warn: #b8770a; --neutral: #a9a79f; --cold: #6da7ec;
+  --band-good: #0ca30c; --band-bad: #d03b3b;
+  --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121211; --panel: #1b1b1a; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8f8d86;
+  --line: #2c2c2a; --axis: #45453f; --accent: #3987e5; --neutral: #6c6b66; --cold: #5598e7; --warn: #e0a030;
+  color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121211; --panel: #1b1b1a; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #8f8d86;
+  --line: #2c2c2a; --axis: #45453f; --accent: #3987e5; --neutral: #6c6b66; --cold: #5598e7; --warn: #e0a030;
+  color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--ink); font: 15px/1.55 var(--sans); margin: 0 }
+.wrap { max-width: 920px; margin: 0 auto; padding-block: 28px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font-size: 1.7rem; line-height: 1.2; margin: 0 0 4px; text-wrap: balance }
+h2 { font-size: 1.15rem; margin: 0 0 10px; text-wrap: balance }
+h3 { font-size: .95rem; margin: 0 0 6px }
+p { margin: 0 0 10px; max-width: 70ch }
+.sub { color: var(--ink-2) }
+.label { font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--muted) }
+section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; margin-top: 16px }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px }
+.kv { display: grid; gap: 2px; min-width: 0 }
+.kv b { font-size: 1rem }
+.verdict { border-left: 4px solid var(--bad); padding-left: 12px }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; font-size: .8rem; font-weight: 600;
+  border: 1px solid var(--line) }
+.pill i { width: 8px; height: 8px; border-radius: 50% }
+ol, ul { margin: 6px 0 10px; padding-left: 22px } li { margin: 4px 0 }
+.tbl { overflow-x: auto; margin-top: 8px }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; font-variant-numeric: tabular-nums }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap }
+th { color: var(--muted); font-weight: 600; font-size: .75rem; text-transform: uppercase; letter-spacing: .05em }
+.num { text-align: right }
+code, .mono { font-family: var(--mono); font-size: .86em }
+.chart { position: relative; width: 100%; margin-top: 6px }
+.chart svg { display: block; width: 100%; height: auto; overflow: visible }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .8rem; color: var(--ink-2); margin-top: 6px }
+.legend span { display: inline-flex; align-items: center; gap: 6px }
+.legend i { width: 14px; height: 10px; border-radius: 2px; display: inline-block }
+.tip { position: absolute; pointer-events: none; background: var(--panel); color: var(--ink); border: 1px solid var(--line);
+  border-radius: 6px; padding: 5px 8px; font-size: .78rem; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.12);
+  font-variant-numeric: tabular-nums; transform: translate(-50%, -110%) }
+.note { font-size: .82rem; color: var(--muted) }
+.steps li b { font-weight: 650 }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px }
+@media (max-width: 640px) { .two { grid-template-columns: 1fr } }
+</style>
+
+<div class="wrap">
+  <div class="label">Workshop report · OBD-II data</div>
+  <h1 id="title">Upstream O2 sensor signal: what the recordings show</h1>
+  <p class="sub" id="period"></p>
+
+  <section>
+    <div class="grid">
+      <div class="kv"><span class="label">Vehicle</span><b id="vehicle">–</b><span class="sub">From the owner's settings</span></div>
+      <div class="kv"><span class="label">Check-engine light</span><b id="milTxt"></b><span class="sub">In the recorded drives</span></div>
+      <div class="kv"><span class="label">Recorded</span><b id="recorded"></b><span class="sub">Head-unit drives in this report</span></div>
+    </div>
+  </section>
+
+  <section class="verdict">
+    <h2>Summary</h2>
+    <ul id="findings"></ul>
+    <p class="note">Generated from the ECU's own OBD readings. It shows where to look; it is not a diagnosis. Read the codes and keep the
+      freeze frame before clearing anything.</p>
+  </section>
+
+  <section id="secO2">
+    <h2>1. Upstream O2 signal over one drive</h2>
+    <p class="sub" id="o2cap"></p>
+    <div class="chart" id="chO2"></div>
+    <div class="legend" id="fuelLegend1"></div>
+    <p class="note">Each sample is the ECU's own reading of the sensor (PID 14). The band underneath is the fuel system status the ECU
+      reports at the same moment (PID 03). A healthy, warm sensor keeps switching between about 0.1 and 0.9 V; a flat line near
+      0.45 V is the ECU's bias voltage with nothing driving the wire.</p>
+  </section>
+
+  <section>
+    <h2>2. How often the signal is flat</h2>
+    <p class="sub">Share of warm running time (coolant ≥ 75 °C, engine running) with a flat signal: 10-second windows where the
+      voltage moved less than 0.08 V.</p>
+    <div class="chart" id="chHealth"></div>
+    <div class="two" style="margin-top:12px">
+      <div>
+        <h3>By road speed</h3>
+        <div class="tbl"><table id="tblBy"></table></div>
+      </div>
+      <div>
+        <h3>Drives</h3>
+        <div class="tbl"><table id="tblDrives"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="secStall">
+    <h2>3. A stall, up close</h2>
+    <p class="sub" id="stallCap"></p>
+    <div class="chart" id="chStallRpm"></div>
+    <div class="chart" id="chStallMap"></div>
+    <div class="chart" id="chStallTiming"></div>
+    <div class="legend" id="fuelLegend2"></div>
+    <div class="two" style="margin-top:12px">
+      <div>
+        <h3>Warm idle (stopped, foot off)</h3>
+        <div class="tbl"><table id="tblIdle"></table></div>
+      </div>
+      <div>
+        <h3>Idle dips below 560 rpm</h3>
+        <div class="tbl"><table id="tblDips"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="secDip">
+    <h2>4. The moment the signal drops out</h2>
+    <p class="sub" id="dipCap"></p>
+    <div class="chart" id="chDipO2"></div>
+    <div class="chart" id="chDipStft"></div>
+    <div class="legend" id="fuelLegend3"></div>
+    <p class="note">While the ECU still trusts a frozen reading slightly above 0.45 V, it reads the mixture as rich and keeps taking fuel
+      away. That lean drift is felt as hesitation, until the ECU declares the fault and falls back to its fixed fuel map.</p>
+  </section>
+
+  <section>
+    <h2>5. Other readings</h2>
+    <ul id="healthy"></ul>
+  </section>
+
+  <section>
+    <h2>Suggested checks (P0134-type fault: O2 sensor 1 circuit, no activity)</h2>
+    <ol class="steps">
+      <li><b>Read codes and freeze frame</b> with a scan tool. Deal with any other code first, especially lean / rich (P0171 / P0172).</li>
+      <li><b>Activity test:</b> engine fully warm, hold about 2000 rpm, then press and release the accelerator a few times. The sensor
+        voltage should swing below about 0.3 V and above about 0.6 V. If the fault is intermittent, repeat it: it may pass one minute and
+        sit at the bias voltage the next.</li>
+      <li><b>Inspect the upstream sensor connector and harness:</b> loose or corroded connector, pins pushed back, heat-damaged or
+        chafed wires near the exhaust. Reseat the connector.</li>
+      <li><b>Wiggle test</b> at idle with the live O2 voltage on screen: move the connector and harness section by section and watch for
+        the signal flipping between flat and switching.</li>
+      <li><b>Back-probe the signal wire at the connector</b> while the ECU shows a flat reading.
+        <ul><li>Switching at the connector → harness to the ECU, or the ECU input.</li>
+            <li>Flat or open at the connector → the sensor or its own lead.</li></ul>
+        Check continuity and resistance of the signal, signal ground and heater circuits against the service manual.</li>
+      <li><b>Replace the sensor only if the circuit is good,</b> with a direct-fit upstream sensor for this engine.</li>
+      <li><b>After the repair:</b> clear codes and drive warm. Expect continuous switching, closed loop most of the time when warm, and
+        short-term trim moving around 0 %.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>About this data</h2>
+    <p class="note">Recorded with an ELM327-type OBD adapter. All values are the ECU's own OBD readings (mode 01): fuel status 03,
+      engine load 04, coolant 05, short and long-term trim 06/07, manifold pressure 0B, rpm 0C, speed 0D, ignition timing 0E,
+      O2 sensor 1 voltage 14, module voltage 42. Corrupted adapter replies are excluded.
+      <span id="gen"></span></p>
+  </section>
+</div>
+<script>
+const D = /*__DATA__*/null;
+const $ = s => document.querySelector(s);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const FUEL = {closed: ["Closed loop (using the sensor)", "--good"], fault: ["Open loop (fault)", "--bad"],
+  loaddecel: ["Open loop (load/decel, normal)", "--neutral"], cold: ["Open loop (cold)", "--cold"], other: ["Engine off / no status", "--axis"]};
+const fmtT = s => { s = Math.round(s); const m = Math.floor(Math.abs(s) / 60), x = String(Math.abs(s) % 60).padStart(2, "0"); return (s < 0 ? "−" : "") + m + ":" + x; };
+
+function legend(el, keys, extra) {
+  el.innerHTML = keys.map(k => `<span><i style="background:var(${FUEL[k][1]})"></i>${FUEL[k][0]}</span>`).join("") + (extra || "");
+}
+
+/* One line chart with its own y axis, optional fuel-status band and markers, and a hover read-out. */
+function lineChart(el, o) {
+  const W = Math.max(300, Math.round(el.clientWidth || 860)), H = o.h || 190, m = {l: 44, r: 10, t: 16, b: o.band ? 44 : 28};
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const [x0, x1] = o.x, [y0, y1] = o.y;
+  const X = v => m.l + (v - x0) / (x1 - x0) * pw, Y = v => m.t + ph - (v - y0) / (y1 - y0) * ph;
+  const ns = "http://www.w3.org/2000/svg";
+  let g = `<svg viewBox="0 0 ${W} ${H}" xmlns="${ns}" role="img" aria-label="${o.title}">`;
+  for (const t of o.yTicks) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)" stroke-width="1"/>
+    <text x="${m.l - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${t}${o.yUnit || ""}</text>`;
+  for (const t of o.xTicks) g += `<text x="${X(t)}" y="${m.t + ph + 16}" text-anchor="middle" font-size="11" fill="var(--muted)">${o.xFmt ? o.xFmt(t) : t}</text>`;
+  if (o.ref != null) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(o.ref)}" y2="${Y(o.ref)}" stroke="var(--warn)" stroke-dasharray="4 4" stroke-width="1.2"/>`;
+  if (o.band) for (const [a, b, k] of o.band) {
+    const xa = X(Math.max(a, x0)), xb = X(Math.min(b, x1));
+    if (xb > xa) g += `<rect x="${xa}" y="${m.t + ph + 24}" width="${Math.max(1, xb - xa - 1)}" height="10" rx="2" fill="var(${FUEL[k][1]})"/>`;
+  }
+  for (const mk of (o.marks || [])) g += `<line x1="${X(mk.x)}" x2="${X(mk.x)}" y1="${m.t}" y2="${m.t + ph}" stroke="var(--bad)" stroke-width="1.5"/>
+    <text x="${X(mk.x) + 5}" y="${m.t + 11}" font-size="11" font-weight="600" fill="var(--ink)">${mk.label}</text>`;
+  const pts = o.data.filter(p => p[0] >= x0 && p[0] <= x1);
+  const d = pts.map((p, i) => (i ? "L" : "M") + X(p[0]).toFixed(1) + " " + Y(Math.max(y0, Math.min(y1, p[1]))).toFixed(1)).join(" ");
+  g += `<path d="${d}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  g += `<text x="${m.l}" y="${m.t - 3}" font-size="11" font-weight="600" fill="var(--ink-2)">${o.title}</text>`;
+  g += `<line class="xh" x1="0" x2="0" y1="${m.t}" y2="${m.t + ph}" stroke="var(--ink-2)" stroke-width="1" visibility="hidden"/>
+    <circle class="dot" r="4" fill="var(--accent)" stroke="var(--panel)" stroke-width="2" visibility="hidden"/>
+    <rect class="hit" x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" fill="transparent"/></svg>`;
+  el.innerHTML = g + `<div class="tip" hidden></div>`;
+  const svg = el.querySelector("svg"), tip = el.querySelector(".tip"), xh = el.querySelector(".xh"), dot = el.querySelector(".dot");
+  const move = ev => {
+    const r = svg.getBoundingClientRect(), sx = (ev.clientX - r.left) / r.width * W;
+    const v = x0 + (sx - m.l) / pw * (x1 - x0);
+    let best = null; for (const p of pts) if (!best || Math.abs(p[0] - v) < Math.abs(best[0] - v)) best = p;
+    if (!best) return;
+    xh.setAttribute("x1", X(best[0])); xh.setAttribute("x2", X(best[0])); xh.setAttribute("visibility", "visible");
+    dot.setAttribute("cx", X(best[0])); dot.setAttribute("cy", Y(best[1])); dot.setAttribute("visibility", "visible");
+    let fs = ""; if (o.band) { const b = o.band.find(b => best[0] >= b[0] && best[0] <= b[1]); if (b) fs = " · " + FUEL[b[2]][0]; }
+    tip.textContent = `${o.xFmt ? o.xFmt(best[0]) : best[0]} · ${o.valFmt ? o.valFmt(best[1]) : best[1]}${fs}`;
+    tip.style.left = (X(best[0]) / W * 100) + "%"; tip.style.top = (Y(best[1]) / H * r.height) + "px"; tip.hidden = false;
+  };
+  svg.addEventListener("pointermove", move);
+  svg.addEventListener("pointerleave", () => { tip.hidden = true; xh.setAttribute("visibility", "hidden"); dot.setAttribute("visibility", "hidden"); });
+}
+
+function barChart(el, rows) {
+  const W = Math.max(300, Math.round(el.clientWidth || 860)), H = 210, m = {l: 40, r: 8, t: 18, b: 40}, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const n = rows.length, bw = Math.min(70, pw / n - 14), Y = v => m.t + ph - v / 100 * ph;
+  let g = `<svg viewBox="0 0 ${W} ${H}" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Dead O2 signal by day">`;
+  for (const t of [0, 25, 50, 75, 100]) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/>
+    <text x="${m.l - 6}" y="${Y(t) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${t}%</text>`;
+  rows.forEach((r, i) => {
+    const cx = m.l + (i + .5) * pw / n, h = Math.max(1, ph * r.dead / 100), y = m.t + ph - h;
+    const recent = i >= n - 2;
+    g += `<path d="M${cx - bw / 2} ${m.t + ph} V${y + 4} a4 4 0 0 1 4 -4 H${cx + bw / 2 - 4} a4 4 0 0 1 4 4 V${m.t + ph} Z" fill="var(${recent ? "--bad" : "--accent"})"><title>${r.day}: ${r.dead}% dead over ${r.minutes} warm minutes</title></path>
+      <text x="${cx}" y="${y - 6}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${r.dead}%</text>
+      <text x="${cx}" y="${m.t + ph + 16}" text-anchor="middle" font-size="11" fill="var(--muted)">${new Date(r.day).toLocaleDateString(undefined, {day: "numeric", month: "short"})}</text>
+      <text x="${cx}" y="${m.t + ph + 31}" text-anchor="middle" font-size="10" fill="var(--muted)">${r.minutes} min</text>`;
+  });
+  el.innerHTML = g + "</svg>";
+}
+
+function table(el, head, rows) {
+  el.innerHTML = `<thead><tr>${head.map(h => `<th class="${h[1] || ""}">${h[0]}</th>`).join("")}</tr></thead>` +
+    `<tbody>${rows.map(r => `<tr>${r.map((c, i) => `<td class="${head[i][1] || ""}">${c ?? "–"}</td>`).join("")}</tr>`).join("")}</tbody>`;
+}
+
+function render() {
+  const fd = s => s ? `${s.slice(6, 8)}/${s.slice(4, 6)}/${s.slice(0, 4)} ${s.slice(9, 11)}:${s.slice(11, 13)}` : "–";
+  const show = (sel, on) => { $(sel).hidden = !on; };
+  document.title = D.vehicle ? `${D.vehicle}: O2 sensor report` : "O2 sensor report";
+  $("#period").textContent = `Recorded drives from ${fd(D.period.first)} to ${fd(D.period.last)}.`;
+  $("#vehicle").textContent = D.vehicle || "Not given";
+  $("#milTxt").textContent = D.mil ? "On" : "Off";
+  const mins = D.drives.reduce((n, d) => n + (d.min || 0), 0);
+  $("#recorded").textContent = `${D.drives.length} drives, ${Math.round(mins)} min`;
+  $("#gen").textContent = `Report generated ${D.generated}.`;
+
+  // summary, all from the data
+  const warm = D.drives.filter(d => d.dead != null), wm = warm.reduce((n, d) => n + d.min, 0);
+  const avg = k => wm ? Math.round(warm.reduce((n, d) => n + d[k] * d.min, 0) / wm) : null;
+  const flat = avg("dead"), fault = avg("fault"), bad = warm.filter(d => d.dead >= 20).length;
+  const f = [];
+  if (flat == null) f.push("No warm running with O2 data was recorded, so the sensor signal can't be judged yet.");
+  else if (flat < 5) f.push(`<b>The upstream O2 signal looks normal:</b> flat only ${flat}% of warm running time.`);
+  else f.push(`<b>The upstream O2 signal is flat ${flat}% of warm running time,</b> and over 20% in ${bad} of ${warm.length} drives.`);
+  if (fault) f.push(`The ECU reported its fuel system fault mode (open loop due to a system fault) ${fault}% of warm running time.`);
+  if (D.stalls?.length) f.push(`${D.stalls.length} engine stall${D.stalls.length > 1 ? "s" : ""} recorded (stops while the ignition stayed on).`);
+  if (D.dips?.length) f.push(`${D.dips.length} idle dip${D.dips.length > 1 ? "s" : ""} below 560 rpm.`);
+  f.push(`Check-engine light ${D.mil ? "on" : "off"} in the latest recording.`);
+  $("#findings").innerHTML = f.map(x => `<li>${x}</li>`).join("");
+
+  // 1. O2 trace
+  const od = D.o2drive;
+  show("#secO2", !!od);
+  if (od) {
+    $("#o2cap").textContent = `Drive of ${od.start}, ${Math.round(od.dur / 60)} minutes. Upstream sensor voltage.`;
+    const tks = []; for (let t = 0; t <= od.dur; t += od.dur > 1800 ? 300 : 120) tks.push(t);
+    lineChart($("#chO2"), {title: "Upstream O2 voltage (V)", data: od.series.o2_b1s1, x: [0, od.dur], y: [0, 1], yTicks: [0, .25, .45, .75, 1],
+      yUnit: "", xTicks: tks, xFmt: fmtT, valFmt: v => v.toFixed(2) + " V", band: od.fuel, ref: .45, refLabel: "0.45 V: typical ECU bias (no signal)", h: 230});
+    legend($("#fuelLegend1"), [...new Set(od.fuel.map(b => b[2]))], `<span><i style="background:none;border-top:2px dashed var(--warn);height:0;width:16px"></i>0.45 V: typical ECU bias, nothing on the wire</span>`);
+  }
+
+  // 2. health
+  barChart($("#chHealth"), D.health);
+  const by = D.by, pc = x => x == null ? "–" : x + "%";
+  table($("#tblBy"), [["Condition"], ["Flat", "num"]], [["Stopped (idle)", pc(by.idle)], ["2–30 km/h", pc(by.slow)], ["30–60 km/h", pc(by.mid)], ["60+ km/h", pc(by.fast)]]);
+  table($("#tblDrives"), [["Start"], ["Min", "num"], ["km", "num"], ["Flat", "num"], ["Fault mode", "num"]],
+    D.drives.map(d => [d.start, d.min, d.km, pc(d.dead), pc(d.fault)]));
+
+  // 3. stall
+  const s = D.stall;
+  show("#secStall", !!s);
+  if (s) {
+    const pre = s.pre, sh = a => a.map(p => [p[0] - pre, p[1]]), band = s.fuel.map(b => [b[0] - pre, b[1] - pre, b[2]]);
+    $("#stallCap").textContent = `The minute before the latest stall, at ${s.at}. Time 0 is the moment the engine stopped.`;
+    const xt = [-60, -45, -30, -15, 0], xr = [-60, 8], xf = t => (t > 0 ? "+" : "") + t + " s";
+    lineChart($("#chStallRpm"), {title: "Engine speed (rpm)", data: sh(s.series.rpm), x: xr, y: [0, 2500], yTicks: [0, 1000, 2000], xTicks: xt, xFmt: xf, valFmt: v => Math.round(v) + " rpm", marks: [{x: 0, label: "stall"}], h: 170});
+    lineChart($("#chStallMap"), {title: "Manifold pressure (kPa)", data: sh(s.series.map), x: xr, y: [20, 105], yTicks: [20, 40, 60, 80, 100], xTicks: xt, xFmt: xf, valFmt: v => v + " kPa", marks: [{x: 0, label: ""}], h: 150});
+    lineChart($("#chStallTiming"), {title: "Ignition timing (° before TDC)", data: sh(s.series.timing), x: xr, y: [-15, 30], yTicks: [-10, 0, 10, 20, 30], xTicks: xt, xFmt: xf, valFmt: v => v + "°", band, marks: [{x: 0, label: ""}], h: 170});
+    legend($("#fuelLegend2"), [...new Set(band.map(b => b[2]))]);
+  }
+  const i = D.idle, row = (n, x) => x ? [n, x.n, `${x.rpm} ± ${x.sd}`, x.min, x.map, x.timing] : [n, 0, "–", "–", "–", "–"];
+  table($("#tblIdle"), [["ECU mode"], ["Samples", "num"], ["RPM", "num"], ["Min", "num"], ["MAP kPa", "num"], ["Timing °", "num"]],
+    [row("Fault (open loop)", i.fault), row("Closed loop", i.closed)]);
+  table($("#tblDips"), [["When"], ["RPM", "num"], ["ECU mode"]], (D.dips || []).map(d => [d.when, d.rpm, d.fuel]));
+
+  // 4. lean drift
+  const dp = D.dip;
+  show("#secDip", !!dp);
+  if (dp) {
+    $("#dipCap").textContent = `One minute from ${dp.start}: the signal switches, then goes flat.`;
+    const dt = [0, 10, 20, 30, 40, 50, 60];
+    lineChart($("#chDipO2"), {title: "Upstream O2 voltage (V)", data: dp.series.o2_b1s1, x: [0, 60], y: [0, 1], yTicks: [0, .45, 1], xTicks: dt, xFmt: t => t + " s", valFmt: v => v.toFixed(2) + " V", h: 140});
+    lineChart($("#chDipStft"), {title: "Short-term fuel trim (%)", data: dp.series.stft, x: [0, 60], y: [-25, 10], yTicks: [-20, -10, 0, 10], xTicks: dt, xFmt: t => t + " s", valFmt: v => v.toFixed(1) + " %", band: dp.fuel, h: 170});
+    legend($("#fuelLegend3"), [...new Set(dp.fuel.map(b => b[2]))]);
+  }
+
+  // 5. other readings, only what was measured
+  const h = [];
+  if (D.stft) h.push(`<b>Short-term fuel trim in closed loop:</b> ${D.stft.mean > 0 ? "+" : ""}${D.stft.mean}% on average (5–95 %: ${D.stft.p5} to ${D.stft.p95} %, ${D.stft.n} samples).`);
+  if (D.ltft) h.push(`<b>Long-term fuel trim:</b> ${D.ltft.min} to ${D.ltft.max} %.`);
+  if (D.clears?.length) h.push(`<b>Codes cleared</b> ${D.clears.length} time${D.clears.length > 1 ? "s" : ""} in this period; a recent clear resets readiness monitors and hides the freeze frame.`);
+  if (!h.length) h.push("No fuel trim data in these recordings.");
+  $("#healthy").innerHTML = h.map(x => `<li>${x}</li>`).join("");
+}
+let rz; window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => D && render(), 150); });
+if (D) render(); else document.querySelector(".wrap").insertAdjacentHTML("afterbegin", "<p>No data: generate this page with tools/mechanic_report.py.</p>");
+</script>

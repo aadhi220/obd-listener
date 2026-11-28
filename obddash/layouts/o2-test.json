@@ -1,0 +1,166 @@
+{
+  "schema": 1,
+  "builtin": true,
+  "target": "pc",
+  "name": "O2 sensor test",
+  "purpose": "Check the upstream O2 sensor the workshop way: warm engine, hold about 2000 rpm, then press and release the pedal a few times.",
+  "help": "Wait until the coolant is above 80 \u00b0C and \"Closed loop\" is lit. Hold about 2000 rpm: the upstream sensor should swing below 0.3 V and above 0.6 V several times every 10 seconds. Flat near 0.45 V is a lost signal (wiring or sensor). Slow, shallow swings point to an aged sensor. The downstream sensor should stay much steadier than the upstream one; if it copies it, the catalytic converter is worn.",
+  "canvas": {
+    "w": 1280,
+    "h": 720
+  },
+  "grid": 10,
+  "pages": [
+    {
+      "name": "O2 sensor test",
+      "widgets": [
+        {
+          "type": "chart",
+          "x": 20,
+          "y": 20,
+          "w": 1240,
+          "h": 300,
+          "channels": "o2_b1s1,o2_b1s2",
+          "label": "O2 sensors: upstream (1) and downstream (2), V",
+          "window": 30,
+          "rate": 10,
+          "ymin": 0,
+          "ymax": 1,
+          "ref": 0.45,
+          "id": "w0"
+        },
+        {
+          "type": "chart",
+          "x": 20,
+          "y": 340,
+          "w": 800,
+          "h": 170,
+          "channels": "stft,ltft",
+          "label": "Fuel trims (%)",
+          "window": 60,
+          "rate": 4,
+          "ymin": -25,
+          "ymax": 25,
+          "ref": 0,
+          "id": "w1"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 340,
+          "w": 200,
+          "h": 170,
+          "channel": "o2_activity",
+          "label": "Switches / 10 s",
+          "rate": 4,
+          "warnLow": 4,
+          "alarmLow": 1,
+          "id": "w2"
+        },
+        {
+          "type": "number",
+          "x": 1060,
+          "y": 340,
+          "w": 200,
+          "h": 170,
+          "channel": "coolant",
+          "label": "Coolant",
+          "rate": 1,
+          "warnLow": 75,
+          "id": "w3"
+        },
+        {
+          "type": "number",
+          "x": 20,
+          "y": 530,
+          "w": 300,
+          "h": 170,
+          "channel": "rpm",
+          "label": "RPM (hold about 2000)",
+          "rate": 8,
+          "id": "w4"
+        },
+        {
+          "type": "number",
+          "x": 340,
+          "y": 530,
+          "w": 480,
+          "h": 80,
+          "channel": "fuel_status",
+          "label": "Fuel system",
+          "rate": 2,
+          "id": "w5"
+        },
+        {
+          "type": "lamp",
+          "x": 340,
+          "y": 620,
+          "w": 235,
+          "h": 80,
+          "channel": "closed_loop",
+          "label": "Closed loop",
+          "onColor": "#3ecf8e",
+          "blink": false,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w6"
+        },
+        {
+          "type": "lamp",
+          "x": 585,
+          "y": 620,
+          "w": 235,
+          "h": 80,
+          "channel": "fault_mode",
+          "label": "Fault mode",
+          "onColor": "#f5b74a",
+          "blink": false,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w7"
+        },
+        {
+          "type": "lamp",
+          "x": 840,
+          "y": 530,
+          "w": 420,
+          "h": 80,
+          "channel": "o2_dead",
+          "label": "O2 signal dead",
+          "onColor": "",
+          "blink": true,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w8"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 620,
+          "w": 200,
+          "h": 80,
+          "channel": "o2_b1s1",
+          "label": "Upstream",
+          "rate": 10,
+          "decimals": 3,
+          "id": "w9"
+        },
+        {
+          "type": "number",
+          "x": 1060,
+          "y": 620,
+          "w": 200,
+          "h": 80,
+          "channel": "o2_b1s2",
+          "label": "Downstream",
+          "rate": 10,
+          "decimals": 3,
+          "id": "w10"
+        }
+      ]
+    }
+  ]
+}

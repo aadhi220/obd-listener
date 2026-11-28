@@ -1,0 +1,25 @@
+[package]
+name = "obdl-adapter"
+description = "ELM327 adapters over TCP, serial and Bluetooth LE"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+obdl-core.workspace = true
+serde_json.workspace = true
+chrono.workspace = true
+tokio.workspace = true
+btleplug = "0.13.5"
+futures = "0.3"
+indexmap = { version = "2", features = ["serde"] }
+serialport = { version = "4.10.1", default-features = false }
+uuid = "1"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_System_Registry",
+    "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_System_Console",
+] }

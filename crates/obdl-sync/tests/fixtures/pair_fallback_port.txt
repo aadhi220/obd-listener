@@ -1,0 +1,1 @@
+obdsync://pair?v=1&id=fedcba9876543210fedcba9876543210&name=Laptop%20%28WORKSTATION-1234567890ABCD%29&key=_-_-abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLM&port=18795

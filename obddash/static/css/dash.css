@@ -1,0 +1,67 @@
+/* The live dashboard page: a scaled canvas stage with its toolbar, the layout editor and the replay bar.
+   The stage keeps the layout's own colours (layouts carry a theme for the car's screen); only the chrome
+   around it follows the app theme. */
+@layer pages {
+  .page-dash { padding: 0; max-inline-size: none; block-size: 100dvh; display: grid;
+    grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "bar bar" "view inspector" "replay inspector"; }
+  @media (width < 48rem) { .page-dash { block-size: calc(100dvh - 3.6rem - env(safe-area-inset-bottom)); } }
+  .page-dash:fullscreen { block-size: 100dvh; }
+
+  .dash-bar { grid-area: bar; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3);
+    background: var(--surface); border-block-end: 1px solid var(--line); min-inline-size: 0;
+    select { inline-size: auto; max-inline-size: 16rem; }
+    .spacer { flex: 1; } }
+  .tabs { display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; min-inline-size: 0; padding: 2px;
+    button { min-block-size: 1.875rem; border-color: transparent; background: transparent; border-radius: 999px; color: var(--ink-2);
+      &[aria-selected="true"] { background: var(--accent-soft); color: var(--ink); } } }
+  #btnRec[aria-pressed="true"] { background: var(--bad-soft); border-color: var(--bad); color: var(--bad);
+    .rec-dot { animation: pulse 1.2s ease-in-out infinite; } }
+  .rec-dot { inline-size: 0.6rem; block-size: 0.6rem; border-radius: 50%; background: var(--bad); }
+  @keyframes pulse { 50% { opacity: 0.3; } }
+  @media (width < 40rem) { .dash-bar .label-text { display: none; } }
+
+  #viewport { grid-area: view; position: relative; display: flex; align-items: center; justify-content: center;
+    overflow: hidden; touch-action: none; background: #000; }
+  #stage { position: relative; transform-origin: 0 0; flex: 0 0 auto; }
+  .w { position: absolute; }
+  .w canvas { inline-size: 100%; block-size: 100%; display: block; }
+  .w .rs { display: none; position: absolute; inset-inline-end: -7px; inset-block-end: -7px; inline-size: 16px; block-size: 16px;
+    border-radius: 4px; background: var(--cyan-400); cursor: nwse-resize; }
+  .editing {
+    .w { outline: 1px dashed #4b5563; cursor: move; }
+    .w.sel { outline: 2px solid var(--cyan-400); z-index: 5; }
+    .w.sel .rs { display: block; }
+    #stage { background-image: linear-gradient(#ffffff0a 1px, transparent 1px), linear-gradient(90deg, #ffffff0a 1px, transparent 1px); }
+  }
+
+  #inspector { grid-area: inspector; inline-size: 21rem; overflow: auto; padding: var(--sp-4); background: var(--surface);
+    border-inline-start: 1px solid var(--line); display: grid; gap: var(--sp-5); align-content: start;
+    h3 { font-size: var(--text-xs); text-transform: uppercase; letter-spacing: 0.06em; color: var(--ink-2); margin-block-end: var(--sp-2); }
+    .btns { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+    .ifield { display: grid; grid-template-columns: 6.5rem 1fr; align-items: center; gap: var(--sp-2); margin-block: var(--sp-1);
+      label { color: var(--ink-2); font-size: var(--text-xs); }
+      input, select { min-block-size: 1.875rem; padding: 0 var(--sp-2); }
+      input[type=checkbox] { justify-self: start; }
+      input[type=color] { inline-size: 2.25rem; block-size: 1.875rem; padding: 2px; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); } }
+    .filebtn input { display: none; } }
+  #dirty { color: var(--warn); text-transform: none; letter-spacing: 0; }
+  @media (width < 64rem) { #inspector { position: fixed; inset: auto 0 0 0; inline-size: auto; max-block-size: 55dvh; z-index: 45;
+    border-inline-start: 0; border-block-start: 1px solid var(--line); box-shadow: var(--shadow-lg); } }
+
+  #replay { grid-area: replay; display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3);
+    background: var(--surface); border-block-start: 1px solid var(--line); user-select: none;
+    button { min-inline-size: 2.5rem; padding: 0 var(--sp-2); }
+    select { inline-size: auto; } }
+  #rpPlay { min-inline-size: 3rem; }
+  #rpTrack { flex: 1; block-size: 2.75rem; position: relative; cursor: pointer; touch-action: none; min-inline-size: 7.5rem; }
+  #rpCanvas { inline-size: 100%; block-size: 100%; display: block; }
+  #rpTime { font-variant-numeric: tabular-nums; color: var(--ink-2); font-size: var(--text-xs); white-space: nowrap; text-align: end; min-inline-size: 6rem; }
+  @media (width < 48rem) { #rpBack, #rpFwd { display: none; } #rpTime { min-inline-size: 0; } }
+
+  /* a live-source hint over the stage when nothing is connected */
+  .stage-hint { position: absolute; inset-block-start: var(--sp-3); inset-inline-start: 50%; translate: -50% 0; z-index: 6;
+    display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3); border-radius: 999px;
+    background: rgb(0 0 0 / 0.65); color: #fff; font-size: var(--text-xs); backdrop-filter: blur(6px);
+    a { color: var(--cyan-300); } }
+}

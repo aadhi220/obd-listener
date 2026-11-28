@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "builtin": true,
+  "target": "headunit",
+  "name": "Overheating",
+  "purpose": "The temperature gauge climbs or the radiator fan seems late: how the coolant behaves in traffic and on the open road.",
+  "help": "A healthy engine warms up to about 85\u201395 \u00b0C and then holds there. Climbing in traffic but recovering when moving points to the radiator fan; climbing on the highway points to the radiator, coolant level or water pump; never reaching 80 \u00b0C points to a thermostat stuck open. The voltage dips briefly when the fan switches on.",
+  "canvas": {
+    "w": 1024,
+    "h": 420
+  },
+  "grid": 4,
+  "pages": [
+    {
+      "name": "Overheating",
+      "widgets": [
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 8,
+          "w": 640,
+          "h": 200,
+          "channels": "coolant",
+          "label": "Coolant (\u00b0C), 10 min",
+          "window": 600,
+          "rate": 1,
+          "ymin": 40,
+          "ymax": 120,
+          "ref": 100,
+          "id": "w0"
+        },
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 216,
+          "w": 640,
+          "h": 196,
+          "channels": "speed",
+          "label": "Speed, 10 min",
+          "window": 600,
+          "rate": 2,
+          "ymin": 0,
+          "ymax": 120,
+          "id": "w1"
+        },
+        {
+          "type": "number",
+          "x": 656,
+          "y": 8,
+          "w": 360,
+          "h": 200,
+          "channel": "coolant",
+          "label": "Coolant",
+          "rate": 1,
+          "warnHigh": 100,
+          "alarmHigh": 108,
+          "id": "w2"
+        },
+        {
+          "type": "number",
+          "x": 656,
+          "y": 216,
+          "w": 176,
+          "h": 96,
+          "channel": "iat",
+          "label": "Intake air",
+          "rate": 1,
+          "id": "w3"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 216,
+          "w": 176,
+          "h": 96,
+          "channel": "speed",
+          "label": "Speed",
+          "rate": 4,
+          "id": "w4"
+        },
+        {
+          "type": "number",
+          "x": 656,
+          "y": 316,
+          "w": 176,
+          "h": 96,
+          "channel": "voltage",
+          "label": "Voltage",
+          "rate": 2,
+          "warnLow": 13.2,
+          "alarmLow": 12.5,
+          "warnHigh": 14.8,
+          "alarmHigh": 15.2,
+          "decimals": 2,
+          "id": "w5"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 316,
+          "w": 176,
+          "h": 96,
+          "channel": "load",
+          "label": "Load",
+          "rate": 4,
+          "id": "w6"
+        }
+      ]
+    }
+  ]
+}

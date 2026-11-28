@@ -1,0 +1,7 @@
+# Normalise text files; keep shell scripts LF and Windows scripts CRLF so they run on their platforms.
+* text=auto
+android/gradlew text eol=lf
+*.sh text eol=lf
+*.bat text eol=crlf
+*.jar binary
+*.png binary

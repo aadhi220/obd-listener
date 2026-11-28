@@ -1,0 +1,201 @@
+{
+  "schema": 1,
+  "builtin": true,
+  "target": "pc",
+  "name": "Hesitation & stalling",
+  "purpose": "The engine stumbles or won't rev when you press the pedal, or stalls: see the pedal, what the engine did, and whether the O2 sensor signal dropped out.",
+  "help": "Read the charts top to bottom at the same moment. Pedal up but RPM flat or falling = hesitation. A healthy O2 sensor (warm engine) keeps swinging between about 0.1 and 0.9 V; flat near 0.45 V means the engine computer has lost the signal, and \"Fuel: fault mode\" follows. The fuel trim shows the mixture correction: a deep negative drift while the O2 is stuck makes the engine run lean and stumble.",
+  "canvas": {
+    "w": 1280,
+    "h": 720
+  },
+  "grid": 10,
+  "pages": [
+    {
+      "name": "Hesitation & stalling",
+      "widgets": [
+        {
+          "type": "chart",
+          "x": 20,
+          "y": 20,
+          "w": 900,
+          "h": 160,
+          "channels": "pedal_d,throttle_cmd",
+          "label": "Pedal vs throttle opening (%)",
+          "window": 30,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 100,
+          "id": "w0"
+        },
+        {
+          "type": "chart",
+          "x": 20,
+          "y": 190,
+          "w": 900,
+          "h": 160,
+          "channels": "rpm",
+          "label": "Engine RPM",
+          "window": 30,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 4000,
+          "id": "w1"
+        },
+        {
+          "type": "chart",
+          "x": 20,
+          "y": 360,
+          "w": 900,
+          "h": 160,
+          "channels": "o2_b1s1",
+          "label": "Upstream O2 sensor (V)",
+          "window": 30,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 1,
+          "ref": 0.45,
+          "id": "w2"
+        },
+        {
+          "type": "chart",
+          "x": 20,
+          "y": 530,
+          "w": 900,
+          "h": 170,
+          "channels": "stft",
+          "label": "Short-term fuel trim (%)",
+          "window": 30,
+          "rate": 4,
+          "ymin": -25,
+          "ymax": 25,
+          "ref": 0,
+          "id": "w3"
+        },
+        {
+          "type": "number",
+          "x": 940,
+          "y": 20,
+          "w": 155,
+          "h": 120,
+          "channel": "pedal_d",
+          "label": "Pedal",
+          "rate": 8,
+          "id": "w4"
+        },
+        {
+          "type": "number",
+          "x": 1105,
+          "y": 20,
+          "w": 155,
+          "h": 120,
+          "channel": "rpm",
+          "label": "RPM",
+          "rate": 8,
+          "id": "w5"
+        },
+        {
+          "type": "number",
+          "x": 940,
+          "y": 150,
+          "w": 155,
+          "h": 120,
+          "channel": "o2_b1s1",
+          "label": "O2 sensor",
+          "rate": 8,
+          "decimals": 2,
+          "id": "w6"
+        },
+        {
+          "type": "number",
+          "x": 1105,
+          "y": 150,
+          "w": 155,
+          "h": 120,
+          "channel": "speed",
+          "label": "Speed",
+          "rate": 4,
+          "id": "w7"
+        },
+        {
+          "type": "number",
+          "x": 940,
+          "y": 280,
+          "w": 320,
+          "h": 80,
+          "channel": "fuel_status",
+          "label": "Fuel system",
+          "rate": 2,
+          "id": "w8"
+        },
+        {
+          "type": "lamp",
+          "x": 940,
+          "y": 370,
+          "w": 320,
+          "h": 70,
+          "channel": "o2_dead",
+          "label": "O2 signal dead",
+          "onColor": "",
+          "blink": true,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w9"
+        },
+        {
+          "type": "lamp",
+          "x": 940,
+          "y": 450,
+          "w": 320,
+          "h": 70,
+          "channel": "fault_mode",
+          "label": "Fuel: fault mode",
+          "onColor": "#f5b74a",
+          "blink": false,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w10"
+        },
+        {
+          "type": "lamp",
+          "x": 940,
+          "y": 530,
+          "w": 320,
+          "h": 70,
+          "channel": "mil",
+          "label": "Check engine",
+          "onColor": "",
+          "blink": false,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w11"
+        },
+        {
+          "type": "number",
+          "x": 940,
+          "y": 610,
+          "w": 155,
+          "h": 90,
+          "channel": "map",
+          "label": "Manifold",
+          "rate": 4,
+          "id": "w12"
+        },
+        {
+          "type": "number",
+          "x": 1105,
+          "y": 610,
+          "w": 155,
+          "h": 90,
+          "channel": "gear",
+          "label": "Gear",
+          "rate": 4,
+          "id": "w13"
+        }
+      ]
+    }
+  ]
+}

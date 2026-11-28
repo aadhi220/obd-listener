@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>OBD Live · OBD Listener</title>
+<style>
+/* palette matches obddash/static/css/tokens.css (zinc neutrals, one cyan accent, status colours) */
+:root{color-scheme:light dark;--bg:#f4f4f5;--card:#fff;--ink:#18181b;--muted:#52525b;--line:#e4e4e7;--accent:#0e7490;--ok:#047857;--warn:#b45309;--bad:#be123c;--band:rgba(14,116,144,.08)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e0e11;--card:#18181b;--ink:#f4f4f5;--muted:#a1a1aa;--line:#27272a;--accent:#22d3ee;--ok:#34d399;--warn:#fbbf24;--bad:#fb7185;--band:rgba(34,211,238,.10)}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:1100px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;gap:8px 16px;margin-bottom:16px}
+h1{font-size:20px;font-weight:650;letter-spacing:-.01em;margin:0}
+.st{color:var(--muted);font-size:13px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--muted);margin-right:6px}
+.dot.on{background:var(--ok)}.dot.err{background:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 2px rgb(0 0 0/.06)}
+.k{color:var(--muted);font-size:12px}
+.v{font-size:28px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:2px}
+.v small{font-size:13px;font-weight:400;color:var(--muted);margin-left:3px}
+.v.txt{font-size:16px;padding-top:8px}
+.o2 h2{font-size:14px;margin:0 0 2px}
+.o2 .row{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px;align-items:baseline}
+.verdict{font-weight:600}
+canvas{width:100%;height:220px;display:block;margin-top:8px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+th{color:var(--muted);font-weight:500;font-size:12px}
+td.num{text-align:right}
+.tbl{overflow-x:auto}
+.age{color:var(--muted);font-size:12px}
+.stale{background:var(--bad);color:#fff;border-radius:10px;padding:12px 14px;margin-bottom:12px;font-weight:600}
+body.is-stale .v,body.is-stale .gauge svg,body.is-stale canvas{opacity:.35}
+.gauges{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:12px}
+.gauge svg{width:100%;max-width:320px;display:block;margin:4px auto 0}
+.gnote{text-align:center;font-size:13px;font-weight:600;min-height:1.4em}
+.g-track{fill:none;stroke:var(--line);stroke-width:14}
+.g-zone{fill:none;stroke-width:4}
+.g-val{fill:none;stroke:var(--accent);stroke-width:14;stroke-linecap:round;transition:stroke-dashoffset .35s}
+.g-num{fill:var(--ink);font:600 30px system-ui,sans-serif;text-anchor:middle;font-variant-numeric:tabular-nums}
+.g-unit{fill:var(--muted);font:12px system-ui,sans-serif;text-anchor:middle}
+.g-tick{fill:var(--muted);font:10px system-ui,sans-serif;text-anchor:middle}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>OBD Live</h1>
+    <span class="st" id="status"><span class="dot"></span>connecting…</span>
+  </header>
+  <div id="stale" class="stale" hidden></div>
+
+  <div class="gauges">
+    <div class="card gauge"><div class="k">Speed</div>
+      <svg viewBox="0 0 200 130" id="g-speed"></svg>
+      <div class="gnote" id="n-speed">&nbsp;</div></div>
+    <div class="card gauge"><div class="k">Charging voltage</div>
+      <svg viewBox="0 0 200 130" id="g-volt"></svg>
+      <div class="gnote" id="n-volt">&nbsp;</div></div>
+  </div>
+
+  <div class="grid">
+    <div class="card"><div class="k">Engine RPM</div><div class="v" id="rpm">–</div></div>
+    <div class="card"><div class="k">Coolant</div><div class="v" id="ect">–</div></div>
+    <div class="card"><div class="k">Fuel system</div><div class="v txt" id="loop">–</div></div>
+    <div class="card"><div class="k">Short term trim</div><div class="v" id="stft">–</div></div>
+    <div class="card"><div class="k">Long term trim</div><div class="v" id="ltft">–</div></div>
+  </div>
+
+  <div class="card o2" style="margin-bottom:12px">
+    <div class="row">
+      <div><h2>O2 sensor 1 (bank 1, upstream)</h2>
+        <div class="k">Healthy in closed loop: swings fast between ~0.1 and ~0.9 V. Shaded band = that range.</div></div>
+      <div style="text-align:right"><div class="v" id="o2v">–</div>
+        <div class="k">crossings of 0.45 V, last 30 s: <b id="sw">–</b> · range <b id="rng">–</b></div>
+        <div class="verdict" id="verdict"></div></div>
+    </div>
+    <canvas id="o2c"></canvas>
+  </div>
+
+  <div class="card tbl">
+    <table><thead><tr><th>PID</th><th>Name</th><th style="text-align:right">Value</th><th>Unit</th><th>Age</th></tr></thead>
+    <tbody id="rows"></tbody></table>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+// Semicircle gauge: 180° arc, centre (100,105), radius 80.
+const R = 80, CX = 100, CY = 105, ARC = Math.PI * R;
+function pt(f, r = R) { const a = Math.PI * (1 - f); return [CX + r * Math.cos(a), CY - r * Math.sin(a)]; }
+function arc(f0, f1, r = R) { const [x0, y0] = pt(f0, r), [x1, y1] = pt(f1, r); return `M${x0.toFixed(1)},${y0.toFixed(1)} A${r},${r} 0 0 1 ${x1.toFixed(1)},${y1.toFixed(1)}`; }
+function makeGauge(id, min, max, unit, zones, ticks) {
+  const f = v => Math.max(0, Math.min(1, (v - min) / (max - min)));
+  const z = zones.map(([a, b, col]) => `<path class="g-zone" d="${arc(f(a), f(b), R + 12)}" style="stroke:var(${col})"/>`).join('');
+  const t = ticks.map(v => { const [x, y] = pt(f(v)); const dx = (x - CX) * 0.22, dy = (y - CY) * 0.22; return `<text class="g-tick" x="${(x - dx).toFixed(1)}" y="${(y - dy + 4).toFixed(1)}">${v}</text>`; }).join('');
+  $(id).innerHTML = `<path class="g-track" d="${arc(0, 1)}"/>${z}<path class="g-val" d="${arc(0, 1)}" stroke-dasharray="${ARC}" stroke-dashoffset="${ARC}"/>${t}<text class="g-num" x="100" y="100">–</text><text class="g-unit" x="100" y="120">${unit}</text>`;
+  return (v, digits) => {
+    const s = $(id);
+    s.querySelector('.g-val').setAttribute('stroke-dashoffset', (ARC * (1 - f(v))).toFixed(1));
+    s.querySelector('.g-num').textContent = v.toFixed(digits);
+  };
+}
+const speedG = makeGauge('g-speed', 0, 200, 'km/h', [], [0, 40, 80, 120, 160, 200]);
+// Engine running: <13.2 V = not charging, 13.5-14.8 V normal, >15 V overcharging.
+const voltG = makeGauge('g-volt', 10, 16, 'V', [[10, 13.2, '--bad'], [13.2, 13.5, '--warn'], [13.5, 14.8, '--ok'], [14.8, 15, '--warn'], [15, 16, '--bad']], [10, 12, 14, 16]);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+function setV(id, item, digits) {
+  if (!item) return;
+  const n = typeof item.value === 'number' ? item.value.toFixed(digits) : item.value;
+  $(id).innerHTML = `${n}<small>${item.unit && item.unit !== 'bitmask' ? item.unit : ''}</small>`;
+}
+function draw(hist, rpmHist) {
+  const c = $('o2c'), dpr = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d'); g.scale(dpr, dpr);
+  const pad = {l: 34, r: 8, t: 6, b: 18}, now = Date.now() / 1000, span = 60;
+  const X = t => pad.l + (w - pad.l - pad.r) * (1 - (now - t) / span);
+  const Y = v => pad.t + (h - pad.t - pad.b) * (1 - v / 1.0);
+  g.fillStyle = css('--band'); g.fillRect(pad.l, Y(0.9), w - pad.l - pad.r, Y(0.1) - Y(0.9));
+  g.strokeStyle = css('--line'); g.fillStyle = css('--muted'); g.font = '11px system-ui'; g.lineWidth = 1;
+  for (const v of [0, 0.45, 1.0]) { g.beginPath(); g.moveTo(pad.l, Y(v)); g.lineTo(w - pad.r, Y(v)); g.stroke(); g.fillText(v.toFixed(2), 2, Y(v) + 4); }
+  g.fillText('-60 s', pad.l, h - 4); g.fillText('now', w - pad.r - 22, h - 4);
+  // RPM trace behind the O2 line, right axis 0-4000 rpm.
+  const rp = (rpmHist || []).filter(p => p[0] > now - span);
+  if (rp.length > 1) {
+    const YR = r => pad.t + (h - pad.t - pad.b) * (1 - Math.min(r, 4000) / 4000);
+    g.strokeStyle = css('--warn'); g.globalAlpha = 0.6; g.lineWidth = 1.5; g.beginPath();
+    rp.forEach((p, i) => i ? g.lineTo(X(p[0]), YR(p[1])) : g.moveTo(X(p[0]), YR(p[1])));
+    g.stroke(); g.globalAlpha = 1;
+    g.fillStyle = css('--warn'); g.fillText('rpm (0–4000)', w - pad.r - 78, pad.t + 10);
+  }
+  const pts = (hist || []).filter(p => p[0] > now - span);
+  if (pts.length < 2) return;
+  g.strokeStyle = css('--accent'); g.lineWidth = 2; g.beginPath();
+  pts.forEach((p, i) => i ? g.lineTo(X(p[0]), Y(p[1])) : g.moveTo(X(p[0]), Y(p[1])));
+  g.stroke();
+}
+async function tick() {
+  try {
+    const d = await (await fetch('/data', {cache: 'no-store'})).json();
+    const s = d.status, L = d.latest, el = Math.round(Date.now() / 1000 - s.started);
+    const cls = s.state === 'streaming' ? 'on' : (s.state === 'connecting' ? '' : 'err');
+    $('status').innerHTML = `<span class="dot ${cls}"></span>${s.state} · ${s.protocol || ''} · ${s.cycles} cycles · ${el}s${s.error ? ' · ' + s.error : ''}`;
+    const newest = Math.max(0, ...Object.values(L).map(r => r.t));
+    const age = newest ? Date.now() / 1000 - newest : Infinity;
+    const stale = s.state !== 'connecting' && age > 3;
+    $('stale').hidden = !stale;
+    document.body.classList.toggle('is-stale', stale);
+    if (stale) $('stale').textContent = `NOT LIVE: last reading ${isFinite(age) ? Math.round(age) + ' s ago' : 'never'}` +
+      ` (${s.state}${s.error ? ': ' + s.error : ''}). Values shown are frozen.`;
+    setV('rpm', L['7E8:0C'], 0); setV('ect', L['7E8:05'], 0); setV('stft', L['7E8:06'], 1); setV('ltft', L['7E8:07'], 1);
+    if (L['7E8:03']) $('loop').textContent = L['7E8:03'].value;
+    if (L['7E8:0D']) speedG(L['7E8:0D'].num, 0);
+    if (L['7E8:42']) {
+      const v = L['7E8:42'].num, running = L['7E8:0C'] && L['7E8:0C'].num > 400;
+      voltG(v, 2);
+      const n = $('n-volt');
+      const [txt, col] = !running ? ['Engine off: battery voltage', '--muted']
+        : v < 13.2 ? ['Not charging', '--bad'] : v < 13.5 ? ['Charging low', '--warn']
+        : v <= 14.8 ? ['Charging normally', '--ok'] : v <= 15 ? ['Charging high', '--warn'] : ['Overcharging', '--bad'];
+      n.textContent = txt; n.style.color = css(col);
+    }
+    const o2 = L['7E8:14'];
+    if (o2) $('o2v').innerHTML = `${o2.num.toFixed(3)}<small>V</small>`;
+    const hist = d.history['7E8:14'] || [], now = Date.now() / 1000;
+    const recent = hist.filter(p => p[0] > now - 30).map(p => p[1]);
+    let cross = 0; for (let i = 1; i < recent.length; i++) if ((recent[i - 1] - 0.45) * (recent[i] - 0.45) < 0) cross++;
+    if (recent.length) {
+      const lo = Math.min(...recent), hi = Math.max(...recent);
+      $('sw').textContent = cross; $('rng').textContent = `${lo.toFixed(2)}–${hi.toFixed(2)} V`;
+      const closed = L['7E8:03'] && /closed/.test(L['7E8:03'].value);
+      const v = $('verdict');
+      if (!closed) { v.textContent = 'Open loop: sensor not in use yet, wait for warm-up'; v.style.color = css('--muted'); }
+      else if (hi - lo < 0.2) { v.textContent = 'Closed loop but flat: matches P0134 (no activity)'; v.style.color = css('--bad'); }
+      else if (cross < 4) { v.textContent = 'Switching slowly: sensor may be lazy'; v.style.color = css('--warn'); }
+      else { v.textContent = 'Switching normally'; v.style.color = css('--ok'); }
+    }
+    draw(hist, d.history['7E8:0C']);
+    $('rows').innerHTML = Object.values(L).sort((a, b) => a.pid.localeCompare(b.pid)).map(r => {
+      const val = typeof r.value === 'number' ? (Number.isInteger(r.value) ? r.value : r.value.toFixed(2)) : r.value;
+      return `<tr><td>${r.pid}</td><td>${r.name}</td><td class="num">${val}</td><td>${r.unit === 'bitmask' ? '' : r.unit}</td><td class="age">${(now - r.t).toFixed(1)}s</td></tr>`;
+    }).join('');
+  } catch (e) {
+    $('status').innerHTML = `<span class="dot err"></span>dashboard server not reachable`;
+    $('stale').hidden = false; document.body.classList.add('is-stale');
+    $('stale').textContent = 'NOT LIVE: dashboard server is not running. Values shown are frozen.';
+  }
+}
+setInterval(tick, 400); tick();
+</script>
+</body>
+</html>

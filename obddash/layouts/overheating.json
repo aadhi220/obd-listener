@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "builtin": true,
+  "target": "pc",
+  "name": "Overheating",
+  "purpose": "The temperature gauge climbs or the radiator fan seems late: how the coolant behaves in traffic and on the open road.",
+  "help": "A healthy engine warms up to about 85\u201395 \u00b0C and then holds there. Climbing in traffic but recovering when moving points to the radiator fan; climbing on the highway points to the radiator, coolant level or water pump; never reaching 80 \u00b0C points to a thermostat stuck open. The voltage dips briefly when the fan switches on.",
+  "canvas": {
+    "w": 1280,
+    "h": 720
+  },
+  "grid": 10,
+  "pages": [
+    {
+      "name": "Overheating",
+      "widgets": [
+        {
+          "type": "chart",
+          "x": 20,
+          "y": 20,
+          "w": 900,
+          "h": 260,
+          "channels": "coolant",
+          "label": "Coolant (\u00b0C), last 10 min",
+          "window": 600,
+          "rate": 1,
+          "ymin": 40,
+          "ymax": 120,
+          "ref": 100,
+          "id": "w0"
+        },
+        {
+          "type": "chart",
+          "x": 20,
+          "y": 290,
+          "w": 900,
+          "h": 200,
+          "channels": "iat",
+          "label": "Intake air (\u00b0C), last 10 min",
+          "window": 600,
+          "rate": 1,
+          "ymin": 0,
+          "ymax": 80,
+          "id": "w1"
+        },
+        {
+          "type": "chart",
+          "x": 20,
+          "y": 500,
+          "w": 900,
+          "h": 200,
+          "channels": "speed",
+          "label": "Speed (km/h), last 10 min",
+          "window": 600,
+          "rate": 2,
+          "ymin": 0,
+          "ymax": 120,
+          "id": "w2"
+        },
+        {
+          "type": "dial",
+          "x": 940,
+          "y": 20,
+          "w": 320,
+          "h": 320,
+          "channel": "coolant",
+          "label": "Coolant",
+          "min": 40,
+          "max": 120,
+          "rate": 1,
+          "warnHigh": 100,
+          "alarmHigh": 108,
+          "id": "w3"
+        },
+        {
+          "type": "number",
+          "x": 940,
+          "y": 360,
+          "w": 155,
+          "h": 120,
+          "channel": "iat",
+          "label": "Intake air",
+          "rate": 1,
+          "id": "w4"
+        },
+        {
+          "type": "number",
+          "x": 1105,
+          "y": 360,
+          "w": 155,
+          "h": 120,
+          "channel": "speed",
+          "label": "Speed",
+          "rate": 4,
+          "id": "w5"
+        },
+        {
+          "type": "number",
+          "x": 940,
+          "y": 490,
+          "w": 155,
+          "h": 120,
+          "channel": "load",
+          "label": "Load",
+          "rate": 4,
+          "id": "w6"
+        },
+        {
+          "type": "number",
+          "x": 1105,
+          "y": 490,
+          "w": 155,
+          "h": 120,
+          "channel": "voltage",
+          "label": "Voltage",
+          "rate": 2,
+          "warnLow": 13.2,
+          "alarmLow": 12.5,
+          "warnHigh": 14.8,
+          "alarmHigh": 15.2,
+          "decimals": 2,
+          "id": "w7"
+        },
+        {
+          "type": "lamp",
+          "x": 940,
+          "y": 620,
+          "w": 320,
+          "h": 80,
+          "channel": "coolant",
+          "label": "Overheating (105 \u00b0C+)",
+          "onColor": "",
+          "blink": true,
+          "op": ">=",
+          "threshold": "105",
+          "rate": 2,
+          "id": "w8"
+        }
+      ]
+    }
+  ]
+}

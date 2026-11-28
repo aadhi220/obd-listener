@@ -1,0 +1,158 @@
+{
+  "schema": 1,
+  "builtin": true,
+  "target": "headunit",
+  "name": "Lean / rich mixture",
+  "purpose": "Codes P0171 / P0172, fuel smell, poor economy: how much the engine computer corrects the mixture, and when.",
+  "help": "Fuel trims near 0 % are healthy; beyond \u00b110 % the computer is compensating for something. Positive trims that are high at idle and shrink as load rises point to a vacuum leak; positive trims that grow with load point to weak fuel delivery or a dirty injector. Negative trims mean too much fuel (leaking injector, purge valve stuck open, or a wrong O2 reading). Trims only mean something in closed loop.",
+  "canvas": {
+    "w": 1024,
+    "h": 420
+  },
+  "grid": 4,
+  "pages": [
+    {
+      "name": "Lean / rich mixture",
+      "widgets": [
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 8,
+          "w": 640,
+          "h": 200,
+          "channels": "stft,ltft,trim_total",
+          "label": "Trims: short / long / total (%)",
+          "window": 120,
+          "rate": 4,
+          "ymin": -30,
+          "ymax": 30,
+          "ref": 0,
+          "id": "w0"
+        },
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 216,
+          "w": 640,
+          "h": 196,
+          "channels": "o2_b1s1",
+          "label": "O2 sensor (V)",
+          "window": 60,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 1,
+          "ref": 0.45,
+          "id": "w1"
+        },
+        {
+          "type": "number",
+          "x": 656,
+          "y": 8,
+          "w": 176,
+          "h": 96,
+          "channel": "stft",
+          "label": "Short trim",
+          "rate": 4,
+          "warnLow": -10,
+          "alarmLow": -18,
+          "warnHigh": 10,
+          "alarmHigh": 18,
+          "id": "w2"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 8,
+          "w": 176,
+          "h": 96,
+          "channel": "ltft",
+          "label": "Long trim",
+          "rate": 4,
+          "warnLow": -10,
+          "alarmLow": -18,
+          "warnHigh": 10,
+          "alarmHigh": 18,
+          "id": "w3"
+        },
+        {
+          "type": "number",
+          "x": 656,
+          "y": 112,
+          "w": 176,
+          "h": 96,
+          "channel": "trim_total",
+          "label": "Total",
+          "rate": 4,
+          "warnLow": -15,
+          "alarmLow": -22,
+          "warnHigh": 15,
+          "alarmHigh": 22,
+          "id": "w4"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 112,
+          "w": 176,
+          "h": 96,
+          "channel": "load",
+          "label": "Load",
+          "rate": 4,
+          "id": "w5"
+        },
+        {
+          "type": "number",
+          "x": 656,
+          "y": 216,
+          "w": 176,
+          "h": 96,
+          "channel": "map",
+          "label": "Manifold",
+          "rate": 6,
+          "id": "w6"
+        },
+        {
+          "type": "number",
+          "x": 840,
+          "y": 216,
+          "w": 176,
+          "h": 96,
+          "channel": "iat",
+          "label": "Intake air",
+          "rate": 1,
+          "id": "w7"
+        },
+        {
+          "type": "lamp",
+          "x": 656,
+          "y": 312,
+          "w": 360,
+          "h": 48,
+          "channel": "closed_loop",
+          "label": "Closed loop",
+          "onColor": "#3ecf8e",
+          "blink": false,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w8"
+        },
+        {
+          "type": "lamp",
+          "x": 656,
+          "y": 364,
+          "w": 360,
+          "h": 48,
+          "channel": "fault_mode",
+          "label": "Fault mode",
+          "onColor": "#f5b74a",
+          "blink": false,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w9"
+        }
+      ]
+    }
+  ]
+}

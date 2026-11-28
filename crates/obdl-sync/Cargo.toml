@@ -1,0 +1,25 @@
+[package]
+name = "obdl-sync"
+description = "Phone-to-laptop drive sync listener (docs/SYNC_DESIGN.md)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+
+[dependencies]
+base64 = "0.22"
+gethostname = "1.1.0"
+getrandom = "0.2"
+hmac = "0.12"
+mdns-sd = { version = "0.22.0", default-features = false }
+serde_json.workspace = true
+sha2 = "0.10"
+socket2 = "0.6.5"
+
+[target."cfg(unix)".dependencies]
+libc = "0.2.191"
+
+[dev-dependencies]
+tempfile = "3.27.0"
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Storage_FileSystem", "Win32_Networking_WinSock"] }

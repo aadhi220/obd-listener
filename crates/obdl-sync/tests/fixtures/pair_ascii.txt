@@ -1,0 +1,1 @@
+obdsync://pair?v=1&id=0123456789abcdef0123456789abcdef&name=Laptop%20%28DESKTOP-TEST01%29&key=AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8&port=8790

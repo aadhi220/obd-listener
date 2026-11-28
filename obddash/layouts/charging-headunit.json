@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "builtin": true,
+  "target": "headunit",
+  "name": "Battery & charging",
+  "purpose": "Slow cranking, dim lights, battery warnings: whether the alternator keeps the battery charged.",
+  "help": "With the engine running the voltage should sit between 13.5 and 14.8 V and barely move. Below 13.2 V the battery is not being charged (alternator, belt or wiring); above 15 V it is overcharging (regulator). With the engine off a healthy battery reads about 12.4\u201312.7 V.",
+  "canvas": {
+    "w": 1024,
+    "h": 420
+  },
+  "grid": 4,
+  "pages": [
+    {
+      "name": "Battery & charging",
+      "widgets": [
+        {
+          "type": "dial",
+          "x": 8,
+          "y": 8,
+          "w": 300,
+          "h": 300,
+          "channel": "voltage",
+          "label": "Charging",
+          "min": 11,
+          "max": 16,
+          "rate": 2,
+          "warnLow": 13.2,
+          "alarmLow": 12.5,
+          "warnHigh": 14.8,
+          "alarmHigh": 15.2,
+          "decimals": 2,
+          "id": "w0"
+        },
+        {
+          "type": "chart",
+          "x": 316,
+          "y": 8,
+          "w": 700,
+          "h": 200,
+          "channels": "voltage",
+          "label": "Voltage (V), 5 min",
+          "window": 300,
+          "rate": 2,
+          "ymin": 11,
+          "ymax": 15.5,
+          "ref": 13.5,
+          "id": "w1"
+        },
+        {
+          "type": "number",
+          "x": 316,
+          "y": 216,
+          "w": 228,
+          "h": 96,
+          "channel": "rpm",
+          "label": "RPM",
+          "rate": 4,
+          "id": "w2"
+        },
+        {
+          "type": "number",
+          "x": 552,
+          "y": 216,
+          "w": 228,
+          "h": 96,
+          "channel": "load",
+          "label": "Load",
+          "rate": 4,
+          "id": "w3"
+        },
+        {
+          "type": "number",
+          "x": 788,
+          "y": 216,
+          "w": 228,
+          "h": 96,
+          "channel": "coolant",
+          "label": "Coolant",
+          "rate": 1,
+          "warnHigh": 100,
+          "alarmHigh": 108,
+          "id": "w4"
+        },
+        {
+          "type": "lamp",
+          "x": 316,
+          "y": 320,
+          "w": 346,
+          "h": 48,
+          "channel": "voltage",
+          "label": "Not charging",
+          "onColor": "",
+          "blink": true,
+          "op": "<",
+          "threshold": "13.2",
+          "rate": 2,
+          "id": "w5"
+        },
+        {
+          "type": "lamp",
+          "x": 670,
+          "y": 320,
+          "w": 346,
+          "h": 48,
+          "channel": "voltage",
+          "label": "Overcharging",
+          "onColor": "",
+          "blink": false,
+          "op": ">",
+          "threshold": "15",
+          "rate": 2,
+          "id": "w6"
+        }
+      ]
+    }
+  ]
+}

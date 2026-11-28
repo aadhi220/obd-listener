@@ -1,0 +1,142 @@
+{
+  "schema": 1,
+  "builtin": true,
+  "target": "headunit",
+  "name": "Hesitation & stalling",
+  "purpose": "The engine stumbles or won't rev when you press the pedal, or stalls: see the pedal, what the engine did, and whether the O2 sensor signal dropped out.",
+  "help": "Read the charts top to bottom at the same moment. Pedal up but RPM flat or falling = hesitation. A healthy O2 sensor (warm engine) keeps swinging between about 0.1 and 0.9 V; flat near 0.45 V means the engine computer has lost the signal, and \"Fuel: fault mode\" follows. The fuel trim shows the mixture correction: a deep negative drift while the O2 is stuck makes the engine run lean and stumble.",
+  "canvas": {
+    "w": 1024,
+    "h": 420
+  },
+  "grid": 4,
+  "pages": [
+    {
+      "name": "Hesitation & stalling",
+      "widgets": [
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 8,
+          "w": 784,
+          "h": 132,
+          "channels": "pedal_d,throttle_cmd",
+          "label": "Pedal vs throttle (%)",
+          "window": 30,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 100,
+          "id": "w0"
+        },
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 144,
+          "w": 784,
+          "h": 132,
+          "channels": "rpm",
+          "label": "RPM",
+          "window": 30,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 4000,
+          "id": "w1"
+        },
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 280,
+          "w": 784,
+          "h": 132,
+          "channels": "o2_b1s1",
+          "label": "O2 sensor (V)",
+          "window": 30,
+          "rate": 8,
+          "ymin": 0,
+          "ymax": 1,
+          "ref": 0.45,
+          "id": "w2"
+        },
+        {
+          "type": "number",
+          "x": 800,
+          "y": 8,
+          "w": 216,
+          "h": 72,
+          "channel": "pedal_d",
+          "label": "Pedal",
+          "rate": 8,
+          "id": "w3"
+        },
+        {
+          "type": "number",
+          "x": 800,
+          "y": 84,
+          "w": 216,
+          "h": 72,
+          "channel": "rpm",
+          "label": "RPM",
+          "rate": 8,
+          "id": "w4"
+        },
+        {
+          "type": "number",
+          "x": 800,
+          "y": 160,
+          "w": 216,
+          "h": 72,
+          "channel": "o2_b1s1",
+          "label": "O2",
+          "rate": 8,
+          "decimals": 2,
+          "id": "w5"
+        },
+        {
+          "type": "number",
+          "x": 800,
+          "y": 236,
+          "w": 216,
+          "h": 72,
+          "channel": "stft",
+          "label": "Fuel trim",
+          "rate": 4,
+          "warnLow": -10,
+          "alarmLow": -18,
+          "warnHigh": 10,
+          "alarmHigh": 18,
+          "id": "w6"
+        },
+        {
+          "type": "lamp",
+          "x": 800,
+          "y": 312,
+          "w": 216,
+          "h": 48,
+          "channel": "fault_mode",
+          "label": "Fault mode",
+          "onColor": "#f5b74a",
+          "blink": false,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w7"
+        },
+        {
+          "type": "lamp",
+          "x": 800,
+          "y": 364,
+          "w": 216,
+          "h": 48,
+          "channel": "o2_dead",
+          "label": "O2 dead",
+          "onColor": "",
+          "blink": true,
+          "op": "truthy",
+          "threshold": "",
+          "rate": 2,
+          "id": "w8"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,59 @@
+/* Page-specific pieces that are not shared components. */
+@layer pages {
+  .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-3); margin-block-end: var(--sp-4);
+    .search { flex: 1 1 14rem; max-inline-size: 22rem; } }
+  .kpis { display: grid; gap: var(--sp-4); grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); margin-block-end: var(--sp-6); }
+  .kpis .card { padding: var(--sp-4) var(--sp-5); }
+
+  .drive-name { display: grid; gap: 2px; font-weight: 600; color: var(--ink); text-decoration: none;
+    small { font-weight: 400; color: var(--ink-3); font-size: var(--text-xs); }
+    &:hover { color: var(--accent); } }
+  .back { display: inline-flex; align-items: center; gap: var(--sp-1); color: var(--ink-2); text-decoration: none; font-weight: 500;
+    margin-block-end: var(--sp-3); svg { inline-size: 1rem; block-size: 1rem; } &:hover { color: var(--ink); } }
+
+  .chart-stack { display: grid; gap: var(--sp-2);
+    .chart-title { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--text-xs); color: var(--ink-2); font-weight: 600;
+      margin-block-start: var(--sp-3); } }
+
+  /* diagnostics */
+  .codes { display: grid; gap: var(--sp-2); }
+  .code { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--sp-3); padding: var(--sp-3) var(--sp-4);
+    border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface-2);
+    .id { font-family: var(--mono); font-weight: 650; font-size: var(--text-base); }
+    p { color: var(--ink-2); } }
+  .monitors { display: grid; gap: var(--sp-1); grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
+    li { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2); padding: var(--sp-2) var(--sp-3);
+      border-radius: var(--radius); background: var(--surface-2); } }
+  .big-state { display: flex; align-items: center; gap: var(--sp-4);
+    .lamp { inline-size: 3rem; block-size: 3rem; border-radius: 50%; display: grid; place-items: center; flex: none;
+      background: var(--surface-sunken); color: var(--ink-3); svg { inline-size: 1.5rem; block-size: 1.5rem; } }
+    .lamp.on { background: var(--warn-soft); color: var(--warn); } .lamp.off { background: var(--ok-soft); color: var(--ok); }
+    strong { display: block; font-size: var(--text-lg); } }
+
+  /* connection */
+  .source-pick { display: grid; gap: var(--sp-2); grid-template-columns: repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr));
+    label { display: grid; gap: var(--sp-1); padding: var(--sp-3) var(--sp-4); border: 1px solid var(--line-strong); border-radius: var(--radius-lg);
+      cursor: pointer; background: var(--surface);
+      svg { inline-size: 1.25rem; block-size: 1.25rem; color: var(--ink-2); }
+      b { font-weight: 600; } span { font-size: var(--text-xs); color: var(--ink-2); }
+      &:has(:checked) { border-color: var(--accent); background: var(--accent-soft); svg { color: var(--accent); } }
+      &:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; } }
+    input { position: absolute; opacity: 0; pointer-events: none; } }
+  .pid-list { display: flex; flex-wrap: wrap; gap: var(--sp-1); }
+
+  /* phone sync */
+  .pair { display: grid; grid-template-columns: auto 1fr; gap: var(--sp-6); align-items: center;
+    .qr { background: #fff; padding: var(--sp-3); border-radius: var(--radius-lg); line-height: 0; inline-size: 13rem;
+      svg { inline-size: 100%; block-size: auto; } }
+    ol { display: grid; gap: var(--sp-2); padding-inline-start: 1.2rem; } }
+  @container (width < 34rem) { .pair { grid-template-columns: 1fr; justify-items: center; } }
+
+  /* print: the Health page becomes a clean report for a mechanic */
+  @media print {
+    .sidebar, .toasts, .no-print, .page-head .actions { display: none !important; }
+    .shell { display: block; }
+    html, body, .card { background: #fff !important; color: #000; }
+    .page { padding: 0; max-inline-size: none; }
+    .card { box-shadow: none; break-inside: avoid; }
+  }
+}

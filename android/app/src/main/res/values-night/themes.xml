@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Obd.Phone" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:colorAccent">#22d3ee</item>
+        <item name="android:colorPrimary">#0e0e11</item>
+        <item name="android:colorPrimaryDark">#0e0e11</item>
+        <item name="android:windowBackground">@color/bg</item>
+    </style>
+    <color name="bg">#0e0e11</color>
+</resources>

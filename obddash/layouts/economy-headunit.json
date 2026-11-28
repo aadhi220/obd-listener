@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "builtin": true,
+  "target": "headunit",
+  "name": "Fuel economy",
+  "purpose": "How driving style turns into fuel use: estimated km/L and L/h with the gear, RPM and load behind them.",
+  "help": "Estimates from manifold pressure and RPM (this engine has no airflow sensor), within about \u00b120 %. Lower RPM in a higher gear and a gentle pedal give the best km/L. Fuel use above about 1 L/h at idle when warm is worth a look on the Lean / rich mixture layout.",
+  "canvas": {
+    "w": 1024,
+    "h": 420
+  },
+  "grid": 4,
+  "pages": [
+    {
+      "name": "Fuel economy",
+      "widgets": [
+        {
+          "type": "number",
+          "x": 8,
+          "y": 8,
+          "w": 330,
+          "h": 250,
+          "channel": "kmpl",
+          "label": "km/L (est.)",
+          "rate": 2,
+          "id": "w0"
+        },
+        {
+          "type": "number",
+          "x": 346,
+          "y": 8,
+          "w": 330,
+          "h": 250,
+          "channel": "fuel_lph",
+          "label": "L/h (est.)",
+          "rate": 2,
+          "id": "w1"
+        },
+        {
+          "type": "number",
+          "x": 684,
+          "y": 8,
+          "w": 332,
+          "h": 250,
+          "channel": "speed",
+          "label": "km/h",
+          "rate": 4,
+          "unit": " ",
+          "id": "w2"
+        },
+        {
+          "type": "chart",
+          "x": 8,
+          "y": 266,
+          "w": 600,
+          "h": 146,
+          "channels": "fuel_lph",
+          "label": "Fuel rate, 5 min",
+          "window": 300,
+          "rate": 2,
+          "ymin": 0,
+          "ymax": 10,
+          "id": "w3"
+        },
+        {
+          "type": "number",
+          "x": 616,
+          "y": 266,
+          "w": 196,
+          "h": 146,
+          "channel": "gear",
+          "label": "Gear",
+          "rate": 4,
+          "id": "w4"
+        },
+        {
+          "type": "number",
+          "x": 820,
+          "y": 266,
+          "w": 196,
+          "h": 146,
+          "channel": "rpm",
+          "label": "RPM",
+          "rate": 4,
+          "id": "w5"
+        }
+      ]
+    }
+  ]
+}
