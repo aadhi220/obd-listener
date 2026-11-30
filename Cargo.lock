@@ -1034,7 +1034,7 @@ dependencies = [
 
 [[package]]
 name = "obd-listener"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "axum",
  "chrono",
@@ -1058,7 +1058,7 @@ dependencies = [
 
 [[package]]
 name = "obdl-adapter"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "btleplug",
  "chrono",
@@ -1074,7 +1074,7 @@ dependencies = [
 
 [[package]]
 name = "obdl-core"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "chrono",
  "csv",
@@ -1084,7 +1084,7 @@ dependencies = [
 
 [[package]]
 name = "obdl-sync"
-version = "0.6.1"
+version = "0.6.2"
 dependencies = [
  "base64",
  "gethostname",

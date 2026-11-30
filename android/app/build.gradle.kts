@@ -17,8 +17,8 @@ android {
         applicationId = "com.obdl.dash"
         minSdk = 21          // generic head units often run old Android
         targetSdk = 36
-        versionCode = 10
-        versionName = "0.6.1"
+        versionCode = 11
+        versionName = "0.6.2"
     }
     signingConfigs {
         if (signingProps != null) create("release") {
