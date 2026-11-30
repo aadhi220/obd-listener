@@ -19,8 +19,7 @@ was built to chase down an intermittent upstream O2 sensor fault, so the diagnos
 
 ## Downloads
 
-Ready-built files are published in the public
-[obd-listener-releases](https://github.com/aadhi220/obd-listener-releases/releases) repo.
+Ready-built files are on this repo's [Releases](https://github.com/aadhi220/obd-listener/releases) page.
 
 - **`obd-listener-<version>-windows-x64.exe`:** one native file (no Python) containing the dashboard and the
   adapter tools.
@@ -60,9 +59,9 @@ The script runs the Rust tests, then writes the exe, the APK and `SHA256SUMS.txt
   - Without the file, the APK is signed with the debug key and the script warns.
 - **Version:** bump `version` in the root `Cargo.toml` (`[workspace.package]`; the script takes it from there),
   `__version__` in `obddash\__init__.py`, and `versionCode`/`versionName` in `android\app\build.gradle.kts`.
-- **Publishing:**
-  1. Add `notes\v<version>.md` in the releases repo.
-  2. Run `gh release create v<version> --repo aadhi220/obd-listener-releases` with the three files.
+- **Publishing:** tag the release commit and run
+  `gh release create v<version> --repo aadhi220/obd-listener --notes-file <notes>` with the three files. The
+  in-app update check reads this repo's latest release and expects these asset names.
 
 ## Requirements
 

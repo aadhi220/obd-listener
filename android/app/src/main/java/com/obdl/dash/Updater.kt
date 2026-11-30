@@ -29,8 +29,8 @@ import javax.net.ssl.HttpsURLConnection
  * SHA-256 against the release's SHA256SUMS.txt and hands it to the system installer, which asks to confirm.
  */
 object Updater {
-    const val LATEST = "https://api.github.com/repos/aadhi220/obd-listener-releases/releases/latest"
-    const val PAGE = "https://github.com/aadhi220/obd-listener-releases/releases/latest"
+    const val LATEST = "https://api.github.com/repos/aadhi220/obd-listener/releases/latest"
+    const val PAGE = "https://github.com/aadhi220/obd-listener/releases/latest"
     private const val DAY = 24 * 3600 * 1000L
     private const val MAX_APK = 100L * 1024 * 1024
     const val ACTION_STATUS = "com.obdl.dash.UPDATE_STATUS"

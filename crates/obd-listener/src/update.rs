@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 use serde_json::{json, Value as J};
 use sha2::{Digest, Sha256};
 
-pub const LATEST_URL: &str = "https://api.github.com/repos/aadhi220/obd-listener-releases/releases/latest";
-pub const RELEASES_PAGE: &str = "https://github.com/aadhi220/obd-listener-releases/releases";
+pub const LATEST_URL: &str = "https://api.github.com/repos/aadhi220/obd-listener/releases/latest";
+pub const RELEASES_PAGE: &str = "https://github.com/aadhi220/obd-listener/releases";
 const SUMS: &str = "SHA256SUMS.txt";
 const MAX_JSON: u64 = 2 * 1024 * 1024;
 const MAX_FILE: u64 = 200 * 1024 * 1024;

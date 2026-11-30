@@ -3,7 +3,7 @@
 #   obd-dash-<version>.apk                   head-unit / phone app
 #   SHA256SUMS.txt
 # Needs the Rust toolchain (rustup, stable, x86_64-pc-windows-msvc) and Android Studio's JDK.
-# Run from anywhere:  powershell -ExecutionPolicy Bypass -File packaging\build.ps1 [-Version 0.6.0]
+# Run from anywhere:  powershell -ExecutionPolicy Bypass -File packaging\build.ps1 [-Version 0.6.1]
 param([string]$Version = "")
 $ErrorActionPreference = "Stop"
 $root = Split-Path $PSScriptRoot -Parent

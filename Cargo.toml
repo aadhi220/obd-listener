@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/obdl-core", "crates/obdl-adapter", "crates/obdl-sync", "crates/obd-listener"]
 
 [workspace.package]
-version = "0.6.0"
+version = "0.6.1"
 edition = "2021"
 license = "MIT"
 
