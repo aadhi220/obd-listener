@@ -5,8 +5,10 @@ the same layout JSON as the PC dashboard (`obddash`).
 
 - **Light:** no libraries, plain Canvas. The release APK is about 100 KB, aimed at a 1 GB RAM / slow-CPU unit.
 - **Android support:** 5.0 and up, including Oreo units that report themselves as Android 11.
-- **Safe area:** nothing is drawn and no touch is accepted in the bottom 30 % of the screen. The settings panel
-  stays in the top part too. The percentage is configurable.
+- **Safe area:** the dashboard, its buttons and every settings panel stay inside a box you set for each side of
+  the screen; nothing is drawn outside it, and a touch that starts outside it is ignored. The default leaves out
+  the bottom 30 %. Settings → **Edit safe area** opens a full-screen editor: drag an edge of the box, or use the
+  − / + buttons for each side (1 % steps), then Save.
 - **Default layout:** `drive-headunit` (1024×420 = the top 70 % of 1024×600). The other built-in layouts each
   target one problem (hesitation, O2 test, rough idle, mixture, throttle, overheating, charging, economy).
 
@@ -47,7 +49,7 @@ so.
   - Data source: the Bluetooth adapter (with **Scan**), or a Wi-Fi adapter (`host:port`).
   - Layout picker, and **Sync layouts** from the PC dashboard (start `obddash` with `--host 0.0.0.0` and enter
     `http://<PC-IP>:8780`).
-  - Size of the unusable bottom strip.
+  - Safe area: which part of each edge (left, top, right, bottom) the app leaves alone.
   - Read codes, and Clear codes (asks for confirmation).
 - **Trouble-codes widget:** tap it to read codes.
 
@@ -167,12 +169,13 @@ cd android; $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'; .\grad
 C:\adb\adb.exe -s emulator-5554 install -r app\build\outputs\apk\debug\app-debug.apk
 ```
 ```powershell
-C:\adb\adb.exe -s emulator-5554 shell am start -n com.obdl.dash/.MainActivity --es source tcp --es tcp 192.168.0.10:35000 --es safe 30
+C:\adb\adb.exe -s emulator-5554 shell am start -n com.obdl.dash/.MainActivity --es source tcp --es tcp 192.168.0.10:35000 --es safearea "0,0,0,30"
 ```
 
 The emulator profile `headunit` (1024×600, 1 GB RAM, Android 10) mimics the unit (10.0.2.2 is the PC as seen
-from the emulator). The same `--es` extras (`source`, `tcp`, `ble`, `layout`, `dash`, `safe`, `mode` = `headunit` or
-`phone`) also work on the real unit. `--ez pair true` opens the pairing QR directly. A debug build also takes
+from the emulator). The same `--es` extras (`source`, `tcp`, `ble`, `layout`, `dash`, `mode` = `headunit` or `phone`) also work
+on the real unit. `safearea` takes the left, top, right and bottom margins in percent; the older `safe` sets
+the bottom one only. `--ez pair true` opens the pairing QR directly. A debug build also takes
 `--es updateas 0.5.0` to pretend to be an older version and try the update flow against the real releases (an
 empty value clears it); Android then refuses the release APK because its signing key differs from the debug key. To try the phone side on the
 emulator:
@@ -194,8 +197,9 @@ Always pass `-s emulator-5554` when a phone is also plugged in, so adb doesn't p
 | `Store.kt` | latest values + primitive ring-buffer history |
 | `Layout.kt` | layout JSON model, bundled and synced layouts |
 | `Renderer.kt` | widget drawing, a 1:1 port of `obddash/static/widgets.js` |
-| `DashView.kt` | safe-area scaling, ~15 fps redraw, swipe/tap handling |
-| `MainActivity.kt` | full screen, permissions, mode picker, settings panel and pairing QR pinned to the top |
+| `DashView.kt` | draws inside the safe area, ~15 fps redraw, swipe/tap handling |
+| `SafeArea.kt`, `SafeAreaEditor.kt` | the four safe-area margins, and the full-screen editor for them |
+| `MainActivity.kt` | full screen, permissions, mode picker, settings panel and pairing QR fitted to the safe area |
 | `PhoneActivity.kt` | phone mode screen, `obdsync://pair` links, paste fallback |
 | `Sync.kt` | sync listener: signed-request check, replay window, drive index with sha256 cache, mDNS |
 | `PhoneSync.kt` | phone side: discovery (last IP, mDNS, subnet probe), signed client, resumable verified drive pull |

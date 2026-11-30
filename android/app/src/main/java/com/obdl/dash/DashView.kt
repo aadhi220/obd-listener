@@ -12,8 +12,8 @@ import kotlin.math.abs
 import kotlin.math.min
 
 /**
- * Draws the current layout page inside the usable "safe area": the top (1 - safeBottom) of the screen.
- * Nothing is drawn and no touch is accepted in the excluded bottom strip.
+ * Draws the current layout page inside the usable "safe area" (see [SafeArea]). Nothing is drawn outside it,
+ * and a touch that starts outside it is ignored. Everything below works in safe-area coordinates.
  */
 @SuppressLint("ViewConstructor")
 class DashView(ctx: Context, private val onSettings: () -> Unit, private val onDtcTap: () -> Unit) : View(ctx) {
@@ -21,8 +21,8 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
         set(v) { field = v; page = 0; updateWanted(); invalidate() }
     var page = 0
         set(v) { val n = layout?.pages?.size ?: 1; field = ((v % n) + n) % n; updateWanted(); invalidate() }
-    var safeBottom = 0.30f
-        set(v) { field = v.coerceIn(0f, 0.8f); invalidate() }
+    var safe = SafeArea.HEAD_UNIT_DEFAULT
+        set(v) { field = v.clamped(); invalidate() }
 
     /** Set while replaying a recorded drive: a timeline bar takes the bottom of the usable area. */
     var replay: ReplayPlayer? = null
@@ -61,7 +61,10 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
     override fun onAttachedToWindow() { super.onAttachedToWindow(); post(ticker) }
     override fun onDetachedFromWindow() { removeCallbacks(ticker); super.onDetachedFromWindow() }
 
-    private fun safeH() = height * (1 - safeBottom)
+    private fun safeX() = width * safe.left
+    private fun safeY() = height * safe.top
+    private fun safeW() = width * (1 - safe.left - safe.right)
+    private fun safeH() = height * (1 - safe.top - safe.bottom)
     private fun barH() = if (replay != null) 64 * resources.displayMetrics.density else 0f
     private fun contentH() = safeH() - barH()
 
@@ -76,8 +79,10 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
         lastVersion = Store.version
         val l = layout ?: return
         val sh = contentH()
-        scale = min(width / l.w, sh / l.h); ox = (width - l.w * scale) / 2
-        p.color = l.theme.bg; c.drawRect(0f, 0f, width.toFloat(), safeH(), p)
+        val sw = safeW()
+        scale = min(sw / l.w, sh / l.h); ox = (sw - l.w * scale) / 2
+        c.save(); c.translate(safeX(), safeY()); c.clipRect(0f, 0f, sw, safeH())
+        p.color = l.theme.bg; c.drawRect(0f, 0f, sw, safeH(), p)
         val now = Store.now()
         c.save(); c.translate(ox, 0f); c.scale(scale, scale)
         for (w in l.pages[page].widgets) {
@@ -88,6 +93,7 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
         c.restore()
         drawOverlay(c, l, sh)
         replay?.let { drawReplayBar(c, l, it, sh, safeH()) }
+        c.restore()
     }
 
     private fun fmt(s: Double): String {
@@ -99,14 +105,15 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
     private fun drawReplayBar(c: Canvas, l: Layout, r: ReplayPlayer, top: Float, bottom: Float) {
         val d = resources.displayMetrics.density
         val th = l.theme
-        p.color = th.panel; c.drawRect(0f, top, width.toFloat(), bottom, p)
-        p.color = th.line; c.drawRect(0f, top, width.toFloat(), top + 1 * d, p)
+        val sw = safeW()
+        p.color = th.panel; c.drawRect(0f, top, sw, bottom, p)
+        p.color = th.line; c.drawRect(0f, top, sw, top + 1 * d, p)
         val bh = bottom - top; val pad = 6 * d; val bw = 58 * d
         var x = pad
         fun slot(rect: RectF, w: Float = bw) { rect.set(x, top + pad, x + w, bottom - pad); x += w + pad }
         slot(rbPlay); slot(rbBack); slot(rbFwd)
         if (r.data.marks.isNotEmpty()) slot(rbMark) else rbMark.setEmpty()
-        val right = width - pad
+        val right = sw - pad
         rbExit.set(right - bw, top + pad, right, bottom - pad)
         rbSpeed.set(rbExit.left - pad - bw, top + pad, rbExit.left - pad, bottom - pad)
         val timeW = 118 * d
@@ -216,10 +223,11 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
         val n = l.pages.size
         if (n > 1) for (i in 0 until n) {
             p.color = if (i == page) l.theme.ink else l.theme.line
-            c.drawCircle(width / 2f + (i - (n - 1) / 2f) * 14 * d, sh - 7 * d, 3.5f * d, p)
+            c.drawCircle(safeW() / 2f + (i - (n - 1) / 2f) * 14 * d, sh - 7 * d, 3.5f * d, p)
         }
         val s = 40 * d
-        gear.set(width - s - 4 * d, 4 * d, width - 4 * d, 4 * d + s)
+        val sw = safeW()
+        gear.set(sw - s - 4 * d, 4 * d, sw - 4 * d, 4 * d + s)
         p.color = when (Store.state) { "live" -> l.theme.ok; "replay" -> l.theme.accent; "error" -> l.theme.alarm; else -> l.theme.warn }
         p.alpha = 200; c.drawCircle(gear.centerX(), gear.centerY(), 7 * d, p); p.alpha = 255
         if (Updater.hint) {  // a newer release: open settings to install it
@@ -254,7 +262,15 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (e.y > safeH() && downTarget == null) return false  // dead strip at the bottom: ignore entirely
+        val x0 = safeX(); val y0 = safeY()
+        // a touch that starts outside the safe area is ignored entirely; one that starts inside is followed out
+        if (e.actionMasked == MotionEvent.ACTION_DOWN && (e.x < x0 || e.x > x0 + safeW() || e.y < y0 || e.y > y0 + safeH())) return false
+        val local = MotionEvent.obtain(e)
+        local.offsetLocation(-x0, -y0)
+        try { return touch(local) } finally { local.recycle() }
+    }
+
+    private fun touch(e: MotionEvent): Boolean {
         if (barTouch(e)) { removeCallbacks(longPress); return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; downT = System.currentTimeMillis(); postDelayed(longPress, 900) }
@@ -262,7 +278,7 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPress)
                 val dx = e.x - downX
-                if (abs(dx) > width * 0.12f && abs(dx) > abs(e.y - downY)) page += if (dx < 0) 1 else -1
+                if (abs(dx) > safeW() * 0.12f && abs(dx) > abs(e.y - downY)) page += if (dx < 0) 1 else -1
                 else if (System.currentTimeMillis() - downT < 600) tap(e.x, e.y)
             }
             MotionEvent.ACTION_CANCEL -> removeCallbacks(longPress)

@@ -110,8 +110,10 @@ class MainActivity : Activity() {
         e.getString("ble")?.let { s.bleMac = it }
         e.getString("layout")?.let { s.layout = it }
         e.getString("dash")?.let { s.dashUrl = it }
-        // "safe" = unusable bottom strip, as a percentage (30) or a fraction (0.3)
-        e.getString("safe")?.toFloatOrNull()?.let { s.safeBottom = (if (it > 1f) it / 100f else it).coerceIn(0f, 0.8f) }
+        // "safearea" = unusable part of each side, "left,top,right,bottom" in percent (0,0,0,30) or fractions;
+        // "safe" = the bottom side only (older form)
+        e.getString("safearea")?.let { SafeArea.parse(it) }?.let { s.safe = it }
+        e.getString("safe")?.toFloatOrNull()?.let { s.safe = s.safe.withSide(3, if (it > 1f) it / 100f else it) }
         e.getString("record")?.let { s.record = it == "1" || it.equals("true", true) }
         e.getString("mode")?.let { if (it == Settings.HEAD_UNIT || it == Settings.PHONE) setMode(s, it) }
         e.getString("updateas")?.let { Updater.setPretend(this, it) }  // debug builds only
@@ -137,7 +139,7 @@ class MainActivity : Activity() {
         val s = Settings.get(this)
         Vehicle.load(this)  // the car's gear ratios and engine data for the derived channels
         Recorder.enabled = s.record
-        dash.safeBottom = if (phoneDash) 0f else s.safeBottom  // a phone screen has no dead strip
+        dash.safe = if (phoneDash) SafeArea.NONE else s.safe  // a phone screen has no dead edges
         // phones start on the full-screen PC-size layout instead of the head unit's short one
         val names = LayoutStore.names(this)
         var name = if (phoneDash && s.layout.endsWith("-headunit") && s.layout.removeSuffix("-headunit") in names)
@@ -248,10 +250,8 @@ class MainActivity : Activity() {
         build(col, d)
         val scroll = ScrollView(this).apply { addView(col); setBackgroundColor(kit.c.surface) }
         d.setContentView(scroll)
-        val safe = (resources.displayMetrics.heightPixels * (1 - (if (phoneDash) 0f else Settings.get(this).safeBottom))).toInt()
+        fitToSafeArea(d)  // never reaches the unusable edges
         d.window?.apply {
-            setGravity(Gravity.TOP)
-            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, safe)  // never reaches the unusable bottom strip
             setBackgroundDrawable(ColorDrawable(kit.c.surface))
             addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
             // show without stealing focus first, so the system bars don't pop up over the dashboard
@@ -261,6 +261,45 @@ class MainActivity : Activity() {
         d.show()
         d.window?.let { immersive(it.decorView); it.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) }
         return d
+    }
+
+    /** The safe area in screen pixels (the whole screen on a phone). */
+    private fun safeRect(): android.graphics.Rect {
+        val root = window.decorView
+        val w = if (root.width > 0) root.width else resources.displayMetrics.widthPixels
+        val h = if (root.height > 0) root.height else resources.displayMetrics.heightPixels
+        val a = if (phoneDash) SafeArea.NONE else Settings.get(this).safe
+        return android.graphics.Rect((w * a.left).toInt(), (h * a.top).toInt(), (w * (1 - a.right)).toInt(), (h * (1 - a.bottom)).toInt())
+    }
+
+    /** Places a dialog window exactly over the safe area. */
+    private fun fitToSafeArea(d: Dialog) {
+        val safe = safeRect()
+        d.window?.apply {
+            setGravity(Gravity.TOP or Gravity.START)
+            attributes = attributes.apply { x = safe.left; y = safe.top }
+            setLayout(safe.width(), safe.height())
+        }
+    }
+
+    /** Full-screen safe-area editor; saves straight to the settings and redraws the dashboard. */
+    private fun editSafeArea(onSaved: (SafeArea) -> Unit = {}) {
+        val d = Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen)
+        d.setContentView(SafeAreaEditor(this, Settings.get(this).safe) { area ->
+            if (area != null) {
+                val s = Settings.get(this); s.safe = area; s.save(this)
+                dash.safe = area; onSaved(area)
+            }
+            d.dismiss()
+        })
+        d.window?.apply {
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+            addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+            addFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE)
+        }
+        d.setOnDismissListener { immersive() }
+        d.show()
+        d.window?.let { immersive(it.decorView); it.clearFlags(WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) }
     }
 
     /** Dialog design system (Ui.kt), always dark: the dashboard is used in the car at night. */
@@ -332,8 +371,18 @@ class MainActivity : Activity() {
                 setSelection(maxOf(0, fuels.indexOf(car.fuel)))
             }
             col.addView(row(carDisp, carFuel))
-            val safe = edit((s.safeBottom * 100).toInt().toString(), true)
-            if (!phoneDash) { col.addView(label("Unusable strip at the bottom of the screen (%)")); col.addView(safe) }
+            if (!phoneDash) {
+                col.addView(label("Safe area", 18, "#e8ecf2"))
+                val safeInfo = label("Usable part of the screen: ${s.safe.describe()} left out. Nothing is drawn or tapped outside it.")
+                if (s.safe.isNone()) safeInfo.text = "Usable part of the screen: the whole screen."
+                col.addView(safeInfo)
+                col.addView(btn("Edit safe area (all four sides)") {
+                    editSafeArea { a ->
+                        safeInfo.text = if (a.isNone()) "Saved: the whole screen is used." else "Saved: ${a.describe()} left out."
+                        fitToSafeArea(d)
+                    }
+                })
+            }
             col.addView(label("Drive recording", 18, "#e8ecf2"))
             val rec = check("Record every drive (tap REC · MARK on the dashboard to mark a moment)", s.record)
 
@@ -359,7 +408,7 @@ class MainActivity : Activity() {
                     s.sourceKind = if (kinds.checkedRadioButtonId == rBle.id) "ble" else "tcp"
                     s.bleMac = mac.text.toString().trim(); s.tcp = tcp.text.toString().trim()
                     s.layout = spin.selectedItem?.toString() ?: s.layout; s.dashUrl = url.text.toString().trim()
-                    s.safeBottom = (safe.text.toString().toFloatOrNull() ?: 30f).coerceIn(0f, 80f) / 100f
+                    s.safe = Settings.get(this).safe  // saved by the safe-area editor; keep it
                     s.record = rec.isChecked
                     Vehicle.save(this, carGears.text.toString(), carDisp.text.toString(), fuels[carFuel.selectedItemPosition.coerceAtLeast(0)])
                     s.save(this); d.dismiss(); loadLayout(); ensurePermissions(); restartPoller()
@@ -433,10 +482,10 @@ class MainActivity : Activity() {
         val s = Settings.get(this)
         val pend = Pairing.newPending(this)
         val link = Pairing.link(s.deviceId, s.deviceName, pend.key)
-        val safe = (resources.displayMetrics.heightPixels * (1 - s.safeBottom)).toInt()
+        val safe = safeRect()
         topDialog { col, d ->
             val qr = QrView(this).apply { matrix = Qr.encode(link) }
-            val side = safe - dp(20)
+            val side = minOf(safe.height(), safe.width() / 2) - dp(20)
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, 0, 0) }
             info.addView(label("Pair a phone", 22, "#e8ecf2"))
             info.addView(label("1. Install OBD Dash on the phone and choose Phone mode.\n" +

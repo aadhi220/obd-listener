@@ -59,7 +59,7 @@ Phone mode needs its own portrait UI (the dashboard screens are built for a land
 
 ## Pairing (one time per device pair)
 
-- The listening device shows a **QR code**: head unit on its screen (top 70 %, see safe area), laptop in the
+- The listening device shows a **QR code**: head unit on its screen (inside its safe area), laptop in the
   obddash web page.
 - QR content is a **deep link**, not raw JSON:
   `obdsync://pair?v=1&id=<device-id>&name=<url-encoded name>&key=<base64url 32 bytes>&port=8790`.

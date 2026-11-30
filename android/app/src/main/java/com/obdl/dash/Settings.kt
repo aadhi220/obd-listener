@@ -10,7 +10,7 @@ class Settings(
     var tcp: String,
     var layout: String,
     var dashUrl: String,      // PC dashboard to sync layouts from
-    var safeBottom: Float,    // fraction of the screen height at the bottom that must stay unused
+    var safe: SafeArea,       // usable part of the screen; nothing is drawn or touched outside it
     var record: Boolean,      // record every drive
     var mode: String,         // "headunit", "phone", or "" before the first-launch choice
     val deviceId: String,     // random 128-bit id (hex), made on first launch, used by sync
@@ -19,7 +19,8 @@ class Settings(
     fun save(ctx: Context) {
         ctx.getSharedPreferences("obddash", Context.MODE_PRIVATE).edit()
             .putString("sourceKind", sourceKind).putString("bleMac", bleMac).putString("tcp", tcp)
-            .putString("layout", layout).putString("dashUrl", dashUrl).putFloat("safeBottom", safeBottom)
+            .putString("layout", layout).putString("dashUrl", dashUrl).putFloat("safeLeft", safe.left).putFloat("safeTop", safe.top)
+            .putFloat("safeRight", safe.right).putFloat("safeBottom", safe.bottom)
             .putBoolean("record", record).putString("mode", mode).putString("deviceId", deviceId)
             .putString("deviceName", deviceName).apply()
     }
@@ -40,7 +41,8 @@ class Settings(
             return Settings(
                 p.getString("sourceKind", "ble")!!, p.getString("bleMac", "")!!,
                 p.getString("tcp", "192.168.0.10:35000")!!, p.getString("layout", LayoutStore.DEFAULT)!!,
-                p.getString("dashUrl", "http://192.168.1.100:8780")!!, p.getFloat("safeBottom", 0.30f),
+                p.getString("dashUrl", "http://192.168.1.100:8780")!!, SafeArea(p.getFloat("safeLeft", 0f), p.getFloat("safeTop", 0f),
+                    p.getFloat("safeRight", 0f), p.getFloat("safeBottom", SafeArea.HEAD_UNIT_DEFAULT.bottom)).clamped(),
                 p.getBoolean("record", true), mode, id,
                 p.getString("deviceName", null) ?: defaultName(mode))
         }

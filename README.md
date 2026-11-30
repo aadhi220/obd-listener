@@ -8,7 +8,7 @@ was built to chase down an intermittent upstream O2 sensor fault, so the diagnos
 | **obd-listener** (Rust) | The PC program: one native exe with the dashboard server, replay, phone sync and the adapter tools. Workspace in `crates/` | [crates/README.md](crates/README.md) |
 | **obdlisten** | Command-line listener: adapter capability probe, live stream, CAN sniff, small web dashboard, and the O2 / P0134 diagnosis tools | [obdlisten/README.md](obdlisten/README.md) |
 | **obddash** | Web app: live dashboard with JSON layouts and a drag-and-drop editor, a Drives library with replay, Diagnostics (codes, readiness, freeze frame, on-board tests), Car health trends, adapter setup with scanning, and phone sync | [obddash/README.md](obddash/README.md), [layout schema](obddash/SCHEMA.md) |
-| **android** | Native Android head-unit app (Android 5+, no libraries, ~100 KB). Renders the same layouts in the usable top 70 % of the screen, talks BLE or TCP, records every drive with a MARK button. The same APK has a phone mode that pairs with the head unit by QR code, for the [device sync design](docs/SYNC_DESIGN.md) | [android/README.md](android/README.md) |
+| **android** | Native Android head-unit app (Android 5+, no libraries, ~100 KB). Renders the same layouts inside a safe area you set for each edge of the screen, talks BLE or TCP, records every drive with a MARK button. The same APK has a phone mode that pairs with the head unit by QR code, for the [device sync design](docs/SYNC_DESIGN.md) | [android/README.md](android/README.md) |
 
 ```
   BLE / Bluetooth / Wi-Fi ELM327  ─┬─► obdlisten (CLI, probe, analysis)
@@ -169,7 +169,7 @@ cd android; $env:JAVA_HOME='C:\Program Files\Android\Android Studio\jbr'; .\grad
 - **Output:** `android\app\build\outputs\apk\release\app-release.apk`.
 - **Install:** copy it to the head unit and install it (allow unknown sources), or use `adb install -r <apk>`.
 - **First run:** choose head unit or phone. On the head unit, tap the status dot (top right) for settings: the
-  adapter (with **Scan**), layout, the unusable bottom strip, recording and upload.
+  adapter (with **Scan**), layout, the safe area (an editor for all four edges), recording and upload.
 - **Testing and the emulator:** [android/README.md](android/README.md) covers the `headunit` emulator profile
   (1024×600, 1 GB).
 
