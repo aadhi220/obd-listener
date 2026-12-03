@@ -30,6 +30,7 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Spinner
 import android.widget.TextView
+import com.obdl.obd.Vehicle
 
 class MainActivity : Activity() {
     private lateinit var dash: DashView
@@ -78,8 +79,8 @@ class MainActivity : Activity() {
 
     private fun startHeadUnit() { started = true; ensurePermissions(); restartPoller(); startSync(); checkForUpdate() }
 
-    /** Quiet update check (at most daily, never installs): a newer release rings the status dot. */
-    private fun checkForUpdate() { Updater.quietCheck(this) { if (::dash.isInitialized) dash.invalidate() } }
+    /** Lets the build's extensions start their work (the GitHub build's quiet update check rings the status dot). */
+    private fun checkForUpdate() { Extensions.started(this) { if (::dash.isInitialized) dash.invalidate() } }
 
     /** Phone sync listener: lives as long as the app (like the OBD poller), so it works behind Open Head Unit too. */
     private var sync: SyncServer? = null
@@ -116,7 +117,7 @@ class MainActivity : Activity() {
         e.getString("safe")?.toFloatOrNull()?.let { s.safe = s.safe.withSide(3, if (it > 1f) it / 100f else it) }
         e.getString("record")?.let { s.record = it == "1" || it.equals("true", true) }
         e.getString("mode")?.let { if (it == Settings.HEAD_UNIT || it == Settings.PHONE) setMode(s, it) }
-        e.getString("updateas")?.let { Updater.setPretend(this, it) }  // debug builds only
+        Extensions.extras(this, e)
         s.save(this)
         return true
     }
@@ -126,7 +127,7 @@ class MainActivity : Activity() {
         if (hasFocus) immersive()
     }
 
-    override fun onResume() { super.onResume(); immersive(); Updater.resumed(this) }
+    override fun onResume() { super.onResume(); immersive(); Extensions.resumed(this) }
 
     @Suppress("DEPRECATION")
     private fun immersive(v: View = window.decorView) {
@@ -326,7 +327,7 @@ class MainActivity : Activity() {
         val s = Settings.get(this)
         topDialog { col, d ->
             col.addView(label("Settings", 20, "#e8ecf2")); col.addView(label("${Store.state} · ${Store.source}"))
-            col.addView(Updater.panel(this, kit))
+            Extensions.all.forEach { x -> x.section(this, kit)?.let { col.addView(it) } }
             val kinds = RadioGroup(this).apply { orientation = RadioGroup.HORIZONTAL }
             val rBle = RadioButton(this).apply { text = "Bluetooth OBD adapter"; textSize = 15f; setTextColor(kit.c.ink); buttonTintList = android.content.res.ColorStateList.valueOf(kit.c.accent); id = View.generateViewId() }
             val rTcp = RadioButton(this).apply { text = "Wi-Fi adapter"; textSize = 15f; setTextColor(kit.c.ink); buttonTintList = android.content.res.ColorStateList.valueOf(kit.c.accent); id = View.generateViewId() }

@@ -1,4 +1,4 @@
-package com.obdl.dash
+package com.obdl.obd
 
 import android.content.Context
 import org.json.JSONObject

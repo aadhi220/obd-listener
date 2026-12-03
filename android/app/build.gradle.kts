@@ -11,7 +11,7 @@ val signingProps = rootProject.file("signing.properties").takeIf { it.exists() }
 }
 
 android {
-    namespace = "com.obdl.dash"
+    namespace = "com.obdl.dash.app"   // the code keeps package com.obdl.dash; namespaces must differ from :dash
     compileSdk = 36
     defaultConfig {
         applicationId = "com.obdl.dash"
@@ -42,12 +42,6 @@ android {
 }
 
 dependencies {
+    implementation(project(":dash"))
     testImplementation("junit:junit:4.13.2")  // unit tests only; the app itself has no libraries
 }
-
-// Bundle the layouts designed in the PC dashboard (obddash/layouts) into the APK.
-val copyLayouts by tasks.registering(Copy::class) {
-    from(rootProject.file("../obddash/layouts")) { include("*.json") }
-    into(layout.projectDirectory.dir("src/main/assets/layouts"))
-}
-tasks.named("preBuild") { dependsOn(copyLayouts) }

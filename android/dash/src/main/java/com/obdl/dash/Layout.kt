@@ -2,6 +2,7 @@ package com.obdl.dash
 
 import android.content.Context
 import android.graphics.Color
+import com.obdl.obd.Vehicle
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File

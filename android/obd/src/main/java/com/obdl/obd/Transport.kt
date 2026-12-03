@@ -1,4 +1,4 @@
-package com.obdl.dash
+package com.obdl.obd
 
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter

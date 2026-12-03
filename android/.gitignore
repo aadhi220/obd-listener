@@ -3,5 +3,5 @@
 build/
 app/build/
 local.properties
-app/src/main/assets/layouts/
+dash/src/main/assets/layouts/
 /ObdDash.apk

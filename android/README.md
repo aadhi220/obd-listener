@@ -188,23 +188,39 @@ Always pass `-s emulator-5554` when a phone is also plugged in, so adb doesn't p
 
 ## Code map
 
-| File | Role |
+Three Gradle modules:
+
+| Module | What |
 |---|---|
-| `Transport.kt` | BLE (FFF0/FFF1/FFF2 and other clone layouts, 20-byte writes) and TCP pipes |
-| `Elm.kt` | ELM327 init, protocol search, ISO-TP reassembly, multi-PID reads, DTCs |
-| `Channels.kt` | channel registry, PID decoding, derived channels (same ids as `obddash`) |
-| `Poller.kt` | connect / wait for ignition / priority scheduler (6 PIDs per CAN request) |
-| `Store.kt` | latest values + primitive ring-buffer history |
-| `Layout.kt` | layout JSON model, bundled and synced layouts |
-| `Renderer.kt` | widget drawing, a 1:1 port of `obddash/static/widgets.js` |
-| `DashView.kt` | draws inside the safe area, ~15 fps redraw, swipe/tap handling |
-| `SafeArea.kt`, `SafeAreaEditor.kt` | the four safe-area margins, and the full-screen editor for them |
-| `MainActivity.kt` | full screen, permissions, mode picker, settings panel and pairing QR fitted to the safe area |
-| `PhoneActivity.kt` | phone mode screen, `obdsync://pair` links, paste fallback |
-| `Sync.kt` | sync listener: signed-request check, replay window, drive index with sha256 cache, mDNS |
-| `PhoneSync.kt` | phone side: discovery (last IP, mDNS, subnet probe), signed client, resumable verified drive pull |
-| `Pairing.kt` | device ids, pairing keys, paired-device lists, link building and checking |
-| `Replay.kt` | recording loader (primitive arrays), replay player with seek / pre-roll / speed |
-| `UpdateCheck.kt` | version comparison and SHA-256 checks (unit tests in `app/src/test`) |
-| `Updater.kt` | update check against the GitHub releases, verified download, `PackageInstaller` session, the App updates panel |
-| `Qr.kt`, `QrView.kt` | QR encoder (byte mode, level M, versions 1-10) and its drawing view |
+| `obd/` | Library, package `com.obdl.obd`. Talks to the adapter and the car. No screens. |
+| `dash/` | Library, package `com.obdl.dash`. Every screen and feature, and the bundled layouts. |
+| `app/` | The app this repo releases (`com.obdl.dash`): `dash` plus the in-app updater. Version, signing and the launcher icon live here. |
+
+A build adds its own parts to the shared screens through `Extension` (`dash/.../Extension.kt`), registered in its
+`Application` class. The updater is one: `app/.../DashApp.kt` registers it, and the screens call its hooks for the
+daily check, the update notice and the App updates panel.
+
+| File | Module | Role |
+|---|---|---|
+| `Transport.kt` | obd | BLE (FFF0/FFF1/FFF2 and other clone layouts, 20-byte writes) and TCP pipes |
+| `Elm.kt`, `ElmParse.kt` | obd | ELM327 init, protocol search, ISO-TP reassembly, multi-PID reads, DTCs |
+| `Channels.kt` | obd | channel registry, PID decoding, derived channels (same ids as `obddash`) |
+| `Vehicle.kt` | obd | the car's gear ratios, engine size and fuel |
+| `Poller.kt` | dash | connect / wait for ignition / priority scheduler (6 PIDs per CAN request) |
+| `Store.kt` | dash | latest values + primitive ring-buffer history |
+| `Recorder.kt` | dash | records every drive, MARK |
+| `Layout.kt` | dash | layout JSON model, bundled and synced layouts |
+| `Renderer.kt` | dash | widget drawing, a 1:1 port of `obddash/static/widgets.js` |
+| `DashView.kt` | dash | draws inside the safe area, ~15 fps redraw, swipe/tap handling |
+| `SafeArea.kt`, `SafeAreaEditor.kt` | dash | the four safe-area margins, and the full-screen editor for them |
+| `MainActivity.kt` | dash | full screen, permissions, mode picker, settings panel and pairing QR fitted to the safe area |
+| `PhoneActivity.kt` | dash | phone mode screen, `obdsync://pair` links, paste fallback |
+| `Sync.kt` | dash | sync listener: signed-request check, replay window, drive index with sha256 cache, mDNS |
+| `PhoneSync.kt` | dash | phone side: discovery (last IP, mDNS, subnet probe), signed client, resumable verified drive pull |
+| `Pairing.kt` | dash | device ids, pairing keys, paired-device lists, link building and checking |
+| `Replay.kt` | dash | recording loader (primitive arrays), replay player with seek / pre-roll / speed |
+| `Qr.kt`, `QrView.kt` | dash | QR encoder (byte mode, level M, versions 1-10) and its drawing view |
+| `Extension.kt` | dash | hooks a build uses to add its own parts to the shared screens |
+| `DashApp.kt` | app | registers the updater as an extension |
+| `UpdateCheck.kt` | app | version comparison and SHA-256 checks (unit tests in `app/src/test`) |
+| `Updater.kt` | app | update check against the GitHub releases, verified download, `PackageInstaller` session, the App updates panel |

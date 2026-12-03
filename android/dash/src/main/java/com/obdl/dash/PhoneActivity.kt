@@ -46,10 +46,10 @@ class PhoneActivity : Activity() {
         setContentView(scroll)
         render()
         handleLink(intent)
-        Updater.quietCheck(this) { render() }
+        Extensions.started(this) { render() }
     }
 
-    private var updates: LinearLayout? = null
+    private val sections = HashMap<Extension, android.view.View>()
 
     /** Light/dark switched while open: rebuild with the new palette. */
     override fun onConfigurationChanged(cfg: android.content.res.Configuration) {
@@ -61,7 +61,7 @@ class PhoneActivity : Activity() {
     /** Sync starts by itself whenever the app comes to the front (design: "auto-sync on open"). */
     override fun onResume() {
         super.onResume()
-        Updater.resumed(this)
+        Extensions.resumed(this)
         if (Settings.get(this).mode == Settings.PHONE && Pairing.peers(this, Pairing.LISTENERS).isNotEmpty()) startSync(null)
     }
 
@@ -83,7 +83,7 @@ class PhoneActivity : Activity() {
         with(ui) {
             col.addView(display("OBD Dash"))
             col.addView(muted("Phone · ${if (s.mode == Settings.PHONE) s.deviceName else Settings.defaultName(Settings.PHONE)}"))
-            if (Updater.hint) col.addView(badge("Update available: see App updates below", Ui.Tone.ACCENT).apply { setPadding(dp(10), dp(3), dp(10), dp(3)) },
+            for (n in Extensions.notices()) col.addView(badge(n, Ui.Tone.ACCENT).apply { setPadding(dp(10), dp(3), dp(10), dp(3)) },
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(8) })
             col.addView(space(16))
 
@@ -135,10 +135,13 @@ class PhoneActivity : Activity() {
             pair.addView(button("Paste pairing link") { pasteLink() })
             col.addView(pair)
 
-            // app updates: kept across re-renders so a download in progress keeps its panel
-            val up = updates ?: Updater.panel(this@PhoneActivity, ui).also { updates = it }
-            (up.parent as? android.view.ViewGroup)?.removeView(up)
-            col.addView(up)
+            // sections from the build's extensions (the GitHub build's App updates): kept across re-renders,
+            // so a download in progress keeps its panel
+            for (x in Extensions.all) {
+                val v = sections[x] ?: x.section(this@PhoneActivity, ui)?.also { sections[x] = it } ?: continue
+                (v.parent as? android.view.ViewGroup)?.removeView(v)
+                col.addView(v)
+            }
 
             col.addView(button("Use this device as the head unit instead", Ui.Kind.GHOST) {
                 val st = Settings.get(this@PhoneActivity)

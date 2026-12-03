@@ -1,5 +1,6 @@
 package com.obdl.dash
 
+import com.obdl.obd.Channels
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Locale

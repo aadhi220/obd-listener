@@ -1,6 +1,11 @@
 package com.obdl.dash
 
 import android.content.Context
+import com.obdl.obd.BleTransport
+import com.obdl.obd.Channels
+import com.obdl.obd.Elm
+import com.obdl.obd.TcpTransport
+import com.obdl.obd.Transport
 import java.util.concurrent.LinkedBlockingQueue
 
 /**

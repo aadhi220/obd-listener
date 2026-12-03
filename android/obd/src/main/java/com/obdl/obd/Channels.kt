@@ -1,4 +1,4 @@
-package com.obdl.dash
+package com.obdl.obd
 
 /** Channel registry and decoding, mirroring obddash/channels.py so the same layout files work on both. */
 class Channel(val id: String, val name: String, val unit: String, val min: Double, val max: Double,

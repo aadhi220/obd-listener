@@ -1,5 +1,6 @@
 package com.obdl.dash
 
+import com.obdl.obd.Channels
 import java.util.concurrent.ConcurrentHashMap
 
 /** Latest values + compact numeric history (primitive ring buffers: cheap on a 1 GB head unit). */

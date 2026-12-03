@@ -230,7 +230,7 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
         gear.set(sw - s - 4 * d, 4 * d, sw - 4 * d, 4 * d + s)
         p.color = when (Store.state) { "live" -> l.theme.ok; "replay" -> l.theme.accent; "error" -> l.theme.alarm; else -> l.theme.warn }
         p.alpha = 200; c.drawCircle(gear.centerX(), gear.centerY(), 7 * d, p); p.alpha = 255
-        if (Updater.hint) {  // a newer release: open settings to install it
+        if (Extensions.hasNotice()) {  // e.g. a newer release: settings show what it is
             p.color = l.theme.accent; p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f * d
             c.drawCircle(gear.centerX(), gear.centerY(), 12 * d, p); p.style = Paint.Style.FILL
         }

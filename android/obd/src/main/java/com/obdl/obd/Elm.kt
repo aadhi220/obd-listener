@@ -1,4 +1,4 @@
-package com.obdl.dash
+package com.obdl.obd
 
 /** ELM327 command layer: init, protocol search, Service 01 reads (multi-PID on CAN), DTCs. Same logic as obdlisten/elm.py. */
 class Elm(private val t: Transport) {

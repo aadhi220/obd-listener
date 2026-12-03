@@ -6,6 +6,8 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import com.obdl.obd.Channel
+import com.obdl.obd.Channels
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos

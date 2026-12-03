@@ -1,4 +1,4 @@
-package com.obdl.dash
+package com.obdl.obd
 
 /**
  * Pure parsing of ELM327 CAN replies (no Android dependencies, so it can be tested on a PC).
