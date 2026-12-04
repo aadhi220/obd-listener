@@ -54,7 +54,8 @@ so.
   - Layout picker, and **Sync layouts** from the PC dashboard (start `obddash` with `--host 0.0.0.0` and enter
     `http://<PC-IP>:8780`).
   - Safe area: which part of each edge (left, top, right, bottom) the app leaves alone.
-  - Read codes, and Clear codes (asks for confirmation).
+  - Read codes (stored, pending and permanent, each with a short title and how urgent it is, plus the freeze
+    frame), and Clear codes (asks for confirmation).
 - **Trouble-codes widget:** tap it to read codes.
 
 ## Recording
@@ -124,9 +125,19 @@ drives from the head unit to a laptop with no server (see [docs/SYNC_DESIGN.md](
       into bands and columns until only rows of widgets are left, and those rows are stacked in reading order,
       wrapped and scaled to the width. A tall page scrolls with a vertical drag; a sideways swipe still changes
       page. The replay bar takes two rows when upright.
-  - **Trouble codes:** reads stored and pending codes as soon as it opens (connecting first if needed). If the car
-    is still connecting, it asks again once the car answers. **Clear codes…** works only while the car answers,
-    and always asks first.
+  - **Trouble codes:** reads the codes as soon as it opens (connecting first if needed). If the car is still
+    connecting, it asks again once the car answers.
+    - Three kinds: **stored** (confirmed, they light the check-engine lamp), **pending** (seen once) and
+      **permanent** (kept by the car until its own tests pass; clearing can't remove them; often empty before 2010).
+    - Each code has a title, what it means and what to do, in our own plain words, and how urgent it is:
+      **Act now**, **Check soon** or **Can wait**. The summary shows the most urgent one and the check-engine light.
+    - The **freeze frame** (service 02) shows what the car measured when it stored the code: speed, rpm, coolant,
+      load, fuel status and trims, manifold pressure, intake temperature, throttle, timing, voltage.
+    - **Clear codes…** works only while the car answers, and always asks first.
+    - Descriptions live in `dash/src/main/assets/dtc/en.txt`, one line per code or family:
+      `codes|severity|title|what it means|what to do`. A code without its own line gets its family's (P03xx is
+      ignition and misfire), so every code gets an answer. `DtcInfoTest` checks the whole file. Other languages
+      can be added as more files later.
   - **Drives:** the phone's own recordings and the drives collected from head units, newest first. Tap one to
     replay it on the dashboard with the timeline.
   - **Paired devices:** paired head units and laptops, Sync and Unpair, and pairing a new one (below).
@@ -231,7 +242,7 @@ daily check, the update notice and the App updates panel.
 | File | Module | Role |
 |---|---|---|
 | `Transport.kt` | obd | BLE (FFF0/FFF1/FFF2 and other clone layouts, 20-byte writes), classic Bluetooth (SPP over RFCOMM, with fallbacks for clones) and TCP pipes |
-| `Elm.kt`, `ElmParse.kt` | obd | ELM327 init, protocol search, ISO-TP reassembly, multi-PID reads, DTCs |
+| `Elm.kt`, `ElmParse.kt` | obd | ELM327 init, protocol search, ISO-TP reassembly, multi-PID reads, DTCs (stored, pending, permanent) and the freeze frame |
 | `Channels.kt` | obd | channel registry, PID decoding, derived channels (same ids as `obddash`) |
 | `Vehicle.kt` | obd | the car's gear ratios, engine size and fuel |
 | `Poller.kt` | dash | connect / wait for ignition / priority scheduler (6 PIDs per CAN request) |
@@ -247,7 +258,9 @@ daily check, the update notice and the App updates panel.
 | `MainActivity.kt` | dash | the dashboard: full screen, mode picker, settings panel and pairing QR fitted to the safe area |
 | `PhoneScreen.kt` | dash | base for the phone screens: light/dark, system-bar insets, top bar, live redraw |
 | `PhoneActivity.kt` | dash | phone home screen: connection card and tiles; hands `obdsync://pair` links to Paired devices |
-| `CodesActivity.kt` | dash | phone Trouble codes screen |
+| `CodesActivity.kt` | dash | phone Trouble codes screen: kinds, plain descriptions, severity, freeze frame |
+| `DtcInfo.kt` | dash | code descriptions from `assets/dtc/en.txt`, with family fallback |
+| `FreezeText.kt` | dash | freeze-frame values as labels and values with units |
 | `DrivesActivity.kt` | dash | phone Drives list, opens a replay |
 | `DevicesActivity.kt` | dash | phone Paired devices: sync status, pairing links, paste fallback |
 | `SetupActivity.kt` | dash | phone adapter setup guide: type, list or address, adapter check, use |

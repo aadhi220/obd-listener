@@ -93,6 +93,38 @@ class Elm(private val t: Transport) {
         return out
     }
 
+    /** Stored (03), pending (07) and permanent (0A) codes, and the freeze frame. Cars from before 2010 often
+     *  don't support permanent codes: they come back empty. */
+    fun report(): DtcReport {
+        val stored = dtcs(0x03); val pending = dtcs(0x07)
+        val permanent = try { dtcs(0x0A) } catch (_: Exception) { emptyList() }
+        val freeze = try { freezeFrame() } catch (_: Exception) { null }
+        return DtcReport(stored, pending, permanent, freeze)
+    }
+
+    /**
+     * Freeze frame 0: the code that stored it (service 02, PID 02) and a set of values the car saved at that
+     * moment. Null when the car has none. Replies are 42, PID, frame number, data.
+     */
+    fun freezeFrame(): FreezeFrame? {
+        fun ask(pid: Int): ByteArray? = query(0x02, byteArrayOf(pid.toByte(), 0), 2000).values.firstOrNull()
+            ?.firstOrNull { it.size >= 3 && (it[1].toInt() and 0xFF) == pid }?.let { it.copyOfRange(3, it.size) }
+        val trigger = ask(0x02) ?: return null
+        if (trigger.size < 2 || (trigger[0].toInt() == 0 && trigger[1].toInt() == 0)) return null
+        val code = codeOf(trigger[0].toInt() and 0xFF, trigger[1].toInt() and 0xFF)
+        // PIDs the car keeps in the frame: the 02 00 bitmap, or the usual set if it doesn't answer that
+        val bitmap = ask(0x00)
+        val supported = if (bitmap != null && bitmap.size >= 4) (1..32).filter { i ->
+            (bitmap[(i - 1) / 8].toInt() shr (7 - (i - 1) % 8)) and 1 == 1 }.toSet() else FREEZE_PIDS.toSet()
+        val values = LinkedHashMap<Int, Any>()
+        for (pid in FREEZE_PIDS) {
+            if (pid !in supported) continue
+            val d = ask(pid) ?: continue
+            Channels.decode(pid, d)?.let { values[pid] = it }
+        }
+        return FreezeFrame(code, values)
+    }
+
     fun dtcs(service: Int): List<String> {
         val codes = sortedSetOf<String>()
         for (msgs in query(service, timeoutMs = 5000).values) {
@@ -102,7 +134,7 @@ class Elm(private val t: Transport) {
             var i = 0
             while (i + 1 < b.size) {
                 val b1 = b[i].toInt() and 0xFF; val b2 = b[i + 1].toInt() and 0xFF
-                if (b1 != 0 || b2 != 0) codes.add("${"PCBU"[b1 shr 6]}${(b1 shr 4) and 3}${"%X".format(b1 and 0xF)}${"%02X".format(b2)}")
+                if (b1 != 0 || b2 != 0) codes.add(codeOf(b1, b2))
                 i += 2
             }
         }
@@ -112,7 +144,22 @@ class Elm(private val t: Transport) {
     fun clearDtcs(): Boolean = query(0x04, timeoutMs = 5000).isNotEmpty()
 
     companion object {
+        /** The values worth showing from a freeze frame, in display order. */
+        val FREEZE_PIDS = listOf(0x0D, 0x0C, 0x05, 0x04, 0x03, 0x06, 0x07, 0x0B, 0x0F, 0x11, 0x0E, 0x42)
+
+        /** Two raw bytes to a code such as P0133 (SAE J2012: two bits system, two bits digit, then three hex digits). */
+        fun codeOf(b1: Int, b2: Int) = "${"PCBU"[b1 shr 6]}${(b1 shr 4) and 3}${"%X".format(b1 and 0xF)}${"%02X".format(b2)}"
+
         fun isHex(s: String) = s.isNotEmpty() && s.all { it in '0'..'9' || it in 'A'..'F' || it in 'a'..'f' }
         fun hexBytes(s: String) = ByteArray(s.length / 2) { s.substring(it * 2, it * 2 + 2).toInt(16).toByte() }
     }
 }
+
+/** One reading of the car's trouble codes. */
+class DtcReport(val stored: List<String>, val pending: List<String>, val permanent: List<String>, val freeze: FreezeFrame?) {
+    val all get() = (stored + pending + permanent).distinct()
+    val isEmpty get() = stored.isEmpty() && pending.isEmpty() && permanent.isEmpty()
+}
+
+/** The values the car saved when [code] was stored, by PID, decoded like live values. */
+class FreezeFrame(val code: String, val values: Map<Int, Any>)

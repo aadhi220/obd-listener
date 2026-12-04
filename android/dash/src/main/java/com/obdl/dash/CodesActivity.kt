@@ -5,8 +5,9 @@ import android.os.Bundle
 import android.widget.TextView
 
 /**
- * Trouble codes on the phone: reads stored and pending codes through the shared connection, and clears them
- * after a warning. Connects first if needed.
+ * Trouble codes on the phone: reads stored, pending and permanent codes and the freeze frame through the shared
+ * connection, explains each code in plain words ([DtcInfo]) with how urgent it is, and clears them after a
+ * warning. Connects first if needed.
  */
 class CodesActivity : PhoneScreen() {
     override val refreshMs = 500L
@@ -73,15 +74,7 @@ class CodesActivity : PhoneScreen() {
             val dtc = Store.dtc
             val err = Store.dtcError?.takeIf { askedLive || !asking }
             when {
-                dtc != null -> {
-                    val (stored, pending) = dtc
-                    val total = stored.size + pending.size
-                    col.addView(card(split(title("Result"), badge(if (total == 0) "No codes" else "$total found", if (total == 0) Ui.Tone.OK else Ui.Tone.WARN)),
-                        muted(if (total == 0) "The engine computer reports no stored or pending codes." else
-                            "Stored codes turn the check-engine light on. Pending codes were seen once and are waiting for a second time.")))
-                    col.addView(list("Stored", stored))
-                    col.addView(list("Pending", pending))
-                }
+                dtc != null -> report(dtc)
                 err != null -> col.addView(card(title("Couldn't read codes"), muted(err + if (Store.state != "live") "\nState: ${Connection.stateText()} ${Store.detail}" else "")))
                 asking -> col.addView(card(muted(statusText()).also { statusView = it }))
                 else -> col.addView(card(muted("Tap Read codes to ask the car.")))
@@ -94,19 +87,72 @@ class CodesActivity : PhoneScreen() {
         }
     }
 
-    private fun list(heading: String, codes: List<String>) = with(ui) {
-        card(split(title(heading), badge("${codes.size}", Ui.Tone.NEUTRAL))).apply {
-            if (codes.isEmpty()) addView(muted("None"))
-            codes.forEachIndexed { i, c ->
-                if (i > 0) addView(divider())
-                addView(body(c).apply { textSize = 17f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) })
-            }
+    /** Codes whose explanation is open; tapping a code opens or closes it. */
+    private val open = HashSet<String>()
+
+    /** The summary, one card per kind of code, and the freeze frame. */
+    private fun report(d: com.obdl.obd.DtcReport) = with(ui) {
+        val info = DtcInfo.get(this@CodesActivity)
+        val worst = d.all.maxOfOrNull { info.describe(it).severity }
+        val mil = Store.values["mil"] as? Boolean
+        val counts = listOf("stored" to d.stored.size, "pending" to d.pending.size, "permanent" to d.permanent.size)
+            .filter { it.second > 0 }.joinToString(" · ") { "${it.second} ${it.first}" }
+        col.addView(card(
+            split(title(when {
+                d.isEmpty -> "No codes"
+                d.all.size == 1 -> "1 code"
+                d.all.size < d.stored.size + d.pending.size + d.permanent.size -> "${d.all.size} different codes"
+                else -> "${d.all.size} codes"
+            }),
+                if (worst == null) badge("All clear", Ui.Tone.OK) else badge(DtcInfo.severityText(worst), DtcInfo.tone(worst))),
+            muted(if (d.isEmpty) "The engine computer reports nothing stored, pending or permanent." else counts),
+            *listOfNotNull(mil?.let { caption("Check-engine light: ${if (it) "on" else "off"}").apply { setPadding(0, dp(4), 0, 0) } }).toTypedArray(),
+        ))
+        kind(info, "Stored", "Confirmed faults. These turn the check-engine light on.", d.stored)
+        kind(info, "Pending", "Seen once. The car confirms them if they happen again on a later drive.", d.pending)
+        kind(info, "Permanent", "Kept by the car until its own tests pass on later drives. Clearing can't remove them.", d.permanent)
+        d.freeze?.let { f ->
+            val items = FreezeText.items(f)
+            if (items.isNotEmpty()) col.addView(card(title("Freeze frame"),
+                muted("What the car measured when it stored ${f.code}: a clue to the conditions behind it."), space(6),
+                *items.map { split(body(it.label), body(it.value).apply {
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) }) }.toTypedArray()))
         }
+        if (!d.isEmpty) col.addView(caption("Descriptions are general and in plain words; the exact cause depends on the car. Tap a code to read more.")
+            .apply { setPadding(dp(4), 0, dp(4), dp(12)) })
+    }
+
+    private fun kind(info: DtcInfo, heading: String, about: String, codes: List<String>) = with(ui) {
+        if (codes.isEmpty()) return@with
+        val card = card(split(title(heading), badge("${codes.size}", Ui.Tone.NEUTRAL)), caption(about))
+        codes.forEach { c ->
+            val i = info.describe(c)
+            card.addView(divider())
+            val item = column().apply {
+                addView(split(body(c).apply {
+                    textSize = 17f; typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+                }, badge(DtcInfo.severityText(i.severity), DtcInfo.tone(i.severity))))
+                addView(body(i.title))
+                if (c in open) {
+                    if (i.meaning.isNotEmpty()) { addView(space(6)); addView(muted(i.meaning)) }
+                    if (i.advice.isNotEmpty()) { addView(space(6)); addView(overline("What to do")); addView(body(i.advice)) }
+                    if (!i.exact) { addView(space(4)); addView(caption("No description for this exact code yet; this is what its group usually means.")) }
+                }
+                isClickable = true; isFocusable = true
+                contentDescription = "$c, ${i.title}, ${DtcInfo.severityText(i.severity)}"
+                background = android.graphics.drawable.RippleDrawable(
+                    android.content.res.ColorStateList.valueOf((ui.c.ink and 0x00FFFFFF) or 0x22000000), null, rounded(android.graphics.Color.WHITE, 8f))
+                setOnClickListener { if (!open.remove(c)) open.add(c); redrawNow() }
+            }
+            card.addView(item)
+        }
+        col.addView(card)
     }
 
     private fun confirmClear() {
         AlertDialog.Builder(this).setTitle("Clear all trouble codes?")
-            .setMessage("This erases stored codes, freeze-frame data and readiness monitors, and turns the check-engine light off. It cannot be undone.")
+            .setMessage("This erases stored and pending codes, the freeze frame and the readiness monitors, and turns the check-engine light off. " +
+                "It cannot be undone. Permanent codes stay until the car's own tests pass. If the fault is still there, the codes come back.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Clear codes") { _, _ ->
                 // the poller reads the codes again right after clearing

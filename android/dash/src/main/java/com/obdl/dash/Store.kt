@@ -28,7 +28,8 @@ object Store {
     @Volatile var detail = ""
     @Volatile var source = ""
     @Volatile var valuesPerSec = 0.0
-    @Volatile var dtc: Pair<List<String>, List<String>>? = null
+    /** The last code reading (stored, pending, permanent, freeze frame), or null before the first. */
+    @Volatile var dtc: com.obdl.obd.DtcReport? = null
     @Volatile var dtcError: String? = null
     /** channel id -> wanted Hz, set by the view for the visible page. */
     @Volatile var wanted: Map<String, Double> = emptyMap()

@@ -1,0 +1,157 @@
+# Trouble code descriptions, in plain words. One entry per line:
+#   codes|severity|title|what it means|what to do
+# codes: one code, several separated by commas, or a family with x for any character (P03xx). The most exact
+#   match wins, so families are the fallback for codes without their own line.
+# severity: 1 = fix when convenient, 2 = get it checked soon, 3 = act now (limit or stop driving).
+# In the text, {n} is the code's last two digits as a number (cylinder or injector), {d} its last digit.
+
+# ------------------------------------------------------------------ fuel and air metering
+P0010|2|Intake camshaft timing actuator circuit (bank 1)|The engine computer sees an electrical fault in the solenoid that moves the intake camshaft timing.|Check the oil level and condition first: low or old oil is a common cause. Then check the solenoid's connector and wiring.
+P0011|2|Intake camshaft timing too far advanced (bank 1)|The intake camshaft isn't where the engine computer asked it to be.|Check the oil level and grade. Old oil, a sticking oil control valve or a stretched timing chain cause this.
+P0012|2|Intake camshaft timing too far retarded (bank 1)|The intake camshaft lags behind where the engine computer wants it.|Check the oil level and grade, then the oil control valve. A stretched timing chain is the expensive cause.
+P0014|2|Exhaust camshaft timing too far advanced (bank 1)|The exhaust camshaft isn't where the engine computer asked it to be.|Check the oil level and grade, then the exhaust camshaft oil control valve.
+P0016|3|Crankshaft and camshaft positions don't match (bank 1)|The crankshaft and camshaft sensors disagree about engine timing. A stretched timing chain or a belt that jumped a tooth is the usual cause.|Have it checked soon and avoid hard driving: a jumped belt or chain can damage the engine. Check the oil level first.
+P0030|1|Front oxygen sensor heater circuit (bank 1 sensor 1)|The heater that warms the front oxygen sensor has an electrical fault. Fuel control is less precise until the sensor warms up on its own.|Check the sensor's fuse and connector. The sensor usually needs replacing.
+P0036|1|Rear oxygen sensor heater circuit (bank 1 sensor 2)|The heater in the oxygen sensor after the catalytic converter has an electrical fault.|Check the fuse and connector, then replace the sensor. It doesn't affect how the engine runs.
+P0068|2|Manifold pressure and throttle position don't agree|The air the throttle lets in doesn't match the pressure measured in the intake. Usually an air leak after the throttle or a dirty throttle body.|Look for split or loose intake hoses, then clean the throttle body.
+P0087|3|Fuel pressure too low|The fuel pressure is lower than the engine needs. The engine may hesitate, lose power or stall.|Have the fuel filter, pump and pressure checked soon. Avoid running the tank low until then.
+P0088|3|Fuel pressure too high|The fuel pressure is higher than the engine computer wants, usually a pressure regulator or sensor fault.|Have the fuel system checked soon.
+P0100|2|Air flow sensor circuit|The sensor that measures air entering the engine sends a signal out of range. The engine may run poorly or stall.|Check the sensor's connector. Cleaning it with air flow sensor cleaner can help; otherwise replace it.
+P0101|2|Air flow sensor reading doesn't make sense|The measured air flow doesn't match what the engine should be taking in. Common causes: a dirty sensor, an air leak or a blocked air filter.|Check the air filter and intake hoses, then clean the sensor.
+P0102|2|Air flow sensor signal too low|The air flow sensor reports less air than possible: a dirty or failed sensor, or an unplugged connector.|Check the connector and the air filter, then clean or replace the sensor.
+P0103|2|Air flow sensor signal too high|The air flow sensor reports more air than possible: a wiring fault or a failed sensor.|Check the wiring and connector, then replace the sensor.
+P0106|2|Manifold pressure sensor reading doesn't make sense|The intake pressure reading doesn't fit the engine's speed and throttle. A vacuum leak or a cracked hose to the sensor is common.|Check the sensor's vacuum hose and the intake for leaks, then the sensor.
+P0107|2|Manifold pressure sensor signal too low|The intake pressure sensor's signal is below its normal range.|Check the connector and wiring, then replace the sensor.
+P0108|2|Manifold pressure sensor signal too high|The intake pressure sensor's signal is above its normal range.|Check the connector, wiring and vacuum hose, then replace the sensor.
+P0110|1|Intake air temperature sensor circuit|The intake air temperature reading is out of range. On many cars the sensor is part of the air flow sensor.|Check the connector, then replace the sensor.
+P0112|1|Intake air temperature sensor reads too hot|The sensor signal is shorted low, so the computer sees impossibly hot air.|Check the wiring for a short, then replace the sensor.
+P0113|1|Intake air temperature sensor reads too cold|The sensor signal is open or high, often an unplugged or broken sensor.|Check that the sensor is plugged in, then the wiring and the sensor.
+P0115|2|Coolant temperature sensor circuit|The engine computer can't trust the engine temperature reading, so the fan and fuel mixture may not be controlled well.|Watch the temperature gauge. Check the sensor's connector and replace the sensor if needed.
+P0116|2|Coolant temperature sensor reading doesn't make sense|The coolant temperature reading doesn't change the way it should. A weak sensor or a thermostat problem.|Check the coolant level and thermostat, then the sensor.
+P0117|2|Coolant temperature sensor reads too hot|The sensor signal is shorted low, so the computer sees an impossibly hot engine and may run the fan all the time.|Check the wiring for a short, then replace the sensor.
+P0118|2|Coolant temperature sensor reads too cold|The sensor signal is open or high, so the computer thinks the engine is cold and runs rich.|Check the connector and wiring, then replace the sensor.
+P0120|3|Throttle position sensor circuit|The throttle position signal is faulty. The car may go into a limp mode with reduced power.|Have it checked before relying on the car for long trips.
+P0121|3|Throttle position sensor reading doesn't make sense|The throttle position doesn't match what the other sensors suggest. The car may limit power.|Have the sensor and throttle body checked soon.
+P0122|3|Throttle position sensor signal too low|The throttle position signal is below its range, often a wiring fault or a failed sensor. The car may limit power.|Check the connector and wiring soon.
+P0123|3|Throttle position sensor signal too high|The throttle position signal is above its range. The car may limit power.|Check the connector and wiring soon.
+P0125|1|Engine takes too long to warm up|The coolant didn't get warm enough in time for precise fuel control. Usually a thermostat stuck open.|Replace the thermostat. The car uses more fuel until then.
+P0128|1|Coolant stays below thermostat temperature|The engine runs cooler than it should, almost always because the thermostat is stuck open.|Replace the thermostat. Heater output and fuel economy suffer until then.
+P0130|2|Front oxygen sensor circuit (bank 1 sensor 1)|The front oxygen sensor's signal is out of range or doesn't behave as expected.|Check the wiring and connector, then replace the sensor.
+P0131|2|Front oxygen sensor voltage stays low (bank 1 sensor 1)|The sensor reports lean exhaust all the time. An air leak or a failed sensor.|Look for intake and exhaust leaks, then replace the sensor.
+P0132|2|Front oxygen sensor voltage stays high (bank 1 sensor 1)|The sensor reports rich exhaust all the time. A shorted sensor or a really rich mixture.|Check the wiring for a short and the fuel trims in live data, then the sensor.
+P0133|2|Front oxygen sensor slow to react (bank 1 sensor 1)|The sensor switches between rich and lean too slowly. It is usually an aged sensor; an exhaust leak before it can also cause this.|Check for exhaust leaks, then replace the sensor. Fuel economy suffers until it's fixed.
+P0134|2|Front oxygen sensor shows no activity (bank 1 sensor 1)|The sensor's signal doesn't move. A dead sensor, a heater fault or a wiring problem.|Check the connector and wiring, then replace the sensor.
+P0135|1|Front oxygen sensor heater (bank 1 sensor 1)|The heater in the front oxygen sensor doesn't work. The sensor only works once the exhaust heats it.|Check the fuse and connector. The sensor usually needs replacing.
+P0136|1|Rear oxygen sensor circuit (bank 1 sensor 2)|The oxygen sensor after the catalytic converter has a signal problem.|Check the connector and wiring, then the sensor. The engine runs normally.
+P0137|1|Rear oxygen sensor voltage stays low (bank 1 sensor 2)|The rear oxygen sensor reads lean all the time. An exhaust leak near it or a failed sensor.|Check for exhaust leaks, then replace the sensor.
+P0138|1|Rear oxygen sensor voltage stays high (bank 1 sensor 2)|The rear oxygen sensor reads rich all the time.|Check the wiring for a short, then replace the sensor.
+P0139|1|Rear oxygen sensor slow to react (bank 1 sensor 2)|The rear oxygen sensor responds too slowly, usually an aged sensor.|Replace the sensor when convenient.
+P0140|1|Rear oxygen sensor shows no activity (bank 1 sensor 2)|The rear oxygen sensor's signal doesn't move.|Check the connector and wiring, then replace the sensor.
+P0141|1|Rear oxygen sensor heater (bank 1 sensor 2)|The heater in the rear oxygen sensor doesn't work.|Check the fuse and connector, then replace the sensor.
+P0171|2|Fuel mixture too lean (bank 1)|The engine computer is adding a lot of extra fuel to make up for too much air or too little fuel. Common causes: a vacuum leak, a dirty air flow sensor, a weak fuel pump or a clogged injector.|Look for cracked or loose hoses first. A long-term fuel trim above +10 % in live data confirms it.
+P0172|2|Fuel mixture too rich (bank 1)|The engine computer is taking a lot of fuel away. Common causes: a leaking injector, too much fuel pressure, a blocked air filter or a faulty sensor.|Check the air filter, then the fuel trims and oxygen sensor in live data.
+P0174|2|Fuel mixture too lean (bank 2)|The second bank of cylinders needs a lot of extra fuel: a vacuum leak, a dirty air flow sensor or low fuel pressure.|Look for intake leaks first. If both banks are lean, suspect the air flow sensor or fuel pressure.
+P0175|2|Fuel mixture too rich (bank 2)|The second bank of cylinders gets too much fuel.|Check the air filter, injectors and fuel pressure.
+P0191|3|Fuel pressure sensor reading doesn't make sense|The fuel rail pressure reading doesn't fit how the engine runs. The engine may lose power or stall.|Have the sensor and fuel pressure checked soon.
+P0201,P0202,P0203,P0204,P0205,P0206,P0207,P0208|3|Injector circuit, cylinder {n}|The engine computer sees an open or short in the wiring to injector {n}. That cylinder may not fire.|Check the injector's connector and wiring soon: a dead cylinder can damage the catalytic converter.
+P0217|3|Engine overheating|The coolant got hotter than is safe for the engine.|Stop as soon as it's safe and let the engine cool. Don't open the radiator cap while hot. Check the coolant level and the cooling fan.
+P0219|2|Engine over-revved|The engine went past its safe speed, for example from a missed gear.|Avoid over-revving. Have it checked if the engine sounds or runs differently.
+P0221|3|Throttle position sensor B reading doesn't make sense|The second throttle position signal doesn't agree with the first. The car may limit power.|Have the throttle body checked soon.
+P0222|3|Throttle position sensor B signal too low|The second throttle position signal is below its range. The car may limit power.|Check the connector and wiring soon.
+P0223|3|Throttle position sensor B signal too high|The second throttle position signal is above its range. The car may limit power.|Check the connector and wiring soon.
+P0234|3|Turbo boost too high|The turbo makes more pressure than allowed. A stuck wastegate or a boost control fault. The engine may cut power.|Drive gently and have the wastegate and boost control checked soon.
+P0299|2|Turbo boost too low|The turbo doesn't make the pressure it should: a leak in the boost pipes, a sticking wastegate or a worn turbo.|Check the boost pipes and clamps for leaks, then the turbo.
+
+# ------------------------------------------------------------------ ignition and misfire
+P0300|3|Several cylinders misfiring|Cylinders are misfiring and the computer can't pin it on one. Unburnt fuel overheats the catalytic converter and can destroy it, especially if the check-engine light flashes.|Drive gently and get it checked soon; if the light flashes, don't drive hard. Usual causes: worn spark plugs, ignition coils, vacuum leaks or low fuel pressure.
+P0301,P0302,P0303,P0304,P0305,P0306,P0307,P0308,P0309,P0310,P0311,P0312|3|Misfire in cylinder {n}|Cylinder {n} isn't burning its fuel properly. Unburnt fuel overheats the catalytic converter and can destroy it, especially if the check-engine light flashes.|Get it checked soon and drive gently. Swapping that cylinder's ignition coil with a neighbour's shows if the coil is at fault; then check the spark plug and injector.
+P0325|2|Knock sensor circuit (bank 1)|The sensor that listens for engine knock has a wiring or sensor fault, so the computer retards the ignition to be safe. Less power and higher fuel use.|Check the connector and wiring, then replace the sensor.
+P0327|2|Knock sensor signal too low (bank 1)|The knock sensor's signal is weak or missing: often a loose sensor or a wiring fault.|Check that the sensor is tight and plugged in, then the wiring.
+P0328|2|Knock sensor signal too high (bank 1)|The knock sensor's signal is too strong: a wiring fault, or real engine noise.|Check the wiring. If the engine knocks or rattles, have it checked.
+P0335|3|Crankshaft position sensor circuit|The engine computer has no good crankshaft position signal. The engine may stall or not start.|Have it fixed soon; the car may leave you stranded. Check the sensor's connector first.
+P0336|3|Crankshaft position sensor reading doesn't make sense|The crankshaft signal is erratic. The engine may cut out or not start.|Check the sensor, its wiring and the gap to the reluctor ring soon.
+P0340|2|Camshaft position sensor circuit (bank 1)|The engine computer has no good camshaft position signal. Starting may take longer.|Check the connector and wiring, then replace the sensor.
+P0341|2|Camshaft position sensor reading doesn't make sense|The camshaft signal doesn't fit the crankshaft signal: a sensor fault or a timing problem.|Check the sensor and wiring. If it comes back, have the timing checked.
+P0351,P0352,P0353,P0354,P0355,P0356,P0357,P0358|3|Ignition coil {d} circuit|The engine computer sees a wiring or coil fault on ignition coil {d}. That cylinder may misfire.|Check the coil's connector, then swap the coil with a neighbour's to test it. Get it fixed soon to protect the catalytic converter.
+
+# ------------------------------------------------------------------ emissions controls
+P0400|1|Exhaust gas recirculation flow problem|The system that feeds some exhaust back into the engine doesn't flow as expected.|Clean the EGR valve and its passages, then check the valve.
+P0401|1|Exhaust gas recirculation flow too low|Too little exhaust gas flows back into the engine, usually carbon-blocked passages or a stuck valve. Can cause knocking under load.|Clean the EGR valve and passages.
+P0402|2|Exhaust gas recirculation flow too high|Too much exhaust gas flows back, often a valve stuck open. The engine may idle roughly or stall.|Have the EGR valve checked and cleaned or replaced.
+P0403|1|Exhaust gas recirculation circuit|An electrical fault in the EGR valve or its wiring.|Check the connector and wiring, then the valve.
+P0420|2|Catalytic converter not cleaning enough (bank 1)|The rear oxygen sensor shows the converter no longer cleans the exhaust well enough. It can be a worn converter, but also an exhaust leak or a lazy rear sensor.|Fix any misfires first: they ruin converters. Check for exhaust leaks and the rear sensor before replacing the converter. Safe to drive, but the car may fail an emissions test.
+P0430|2|Catalytic converter not cleaning enough (bank 2)|The converter on the second bank no longer cleans the exhaust well enough.|Fix misfires first, then check for exhaust leaks and the rear sensor before replacing the converter.
+P0440|1|Fuel vapour system fault|A fault in the system that keeps fuel vapour from the tank out of the air.|Check the fuel cap first: it's the most common cause.
+P0441|1|Fuel vapour purge flow incorrect|The purge valve doesn't flow as expected. A valve stuck open can cause a rough idle right after refuelling.|Check the purge valve and its hoses.
+P0442|1|Small fuel vapour leak|A small leak in the fuel vapour system.|Tighten or replace the fuel cap, then check the hoses.
+P0443|1|Fuel vapour purge valve circuit|An electrical fault in the purge valve or its wiring.|Check the connector and wiring, then the valve.
+P0446|1|Fuel vapour vent control problem|The vent valve of the fuel vapour system doesn't work as expected, often from dirt or a blocked filter.|Check the vent valve and its filter.
+P0455|1|Large fuel vapour leak|A big leak in the fuel vapour system, often a missing or loose fuel cap.|Check the fuel cap, then the hoses to the charcoal canister.
+P0456|1|Very small fuel vapour leak|A tiny leak in the fuel vapour system.|Check the fuel cap seal, then the hoses.
+P0480|3|Cooling fan control circuit|The cooling fan may not run when needed, which can overheat the engine in traffic.|Watch the temperature gauge and get it fixed soon. Check the fan fuse and relay first.
+
+# ------------------------------------------------------------------ speed, idle and engine inputs
+P0500|2|Vehicle speed sensor|No good road speed signal. The speedometer, ABS, cruise control and gear changes may misbehave.|Check the sensor's connector and wiring, then the sensor.
+P0501|2|Vehicle speed sensor reading doesn't make sense|The road speed signal is erratic or doesn't fit the engine speed and gear.|Check the sensor and wiring.
+P0505|2|Idle speed control problem|The engine computer can't hold the idle speed, often because of a dirty throttle body or idle valve.|Clean the throttle body and idle air valve.
+P0506|1|Idle speed lower than expected|The engine idles lower than the computer wants: a dirty throttle body or an air restriction.|Clean the throttle body and check the air filter.
+P0507|1|Idle speed higher than expected|The engine idles higher than the computer wants: usually an air leak or a dirty throttle body.|Look for vacuum leaks, then clean the throttle body.
+P0520,P0521,P0522,P0523|3|Oil pressure sensor or switch fault|The oil pressure reading is faulty or out of range. The engine may have low oil pressure, or the sensor may be wrong.|Check the oil level now. If the oil pressure light comes on, stop the engine and don't drive on.
+P0524|3|Engine oil pressure too low|The oil pressure is too low. Running without oil pressure destroys an engine within minutes.|Stop the engine as soon as it's safe and check the oil level. Don't drive on until it's checked.
+P0530|1|Air conditioning pressure sensor circuit|The air conditioning pressure reading is out of range; the AC may not work.|Check the connector, then the sensor and the refrigerant charge.
+P0560|2|System voltage problem|The engine computer sees an unusual supply voltage: battery, alternator or wiring.|Check the battery terminals and the charging voltage (about 13.5 to 14.7 V with the engine running).
+P0562|2|System voltage too low|The supply voltage is lower than the electronics need: a weak battery, a failing alternator or a poor connection.|Check the battery terminals and the charging voltage (about 13.5 to 14.7 V with the engine running).
+P0563|2|System voltage too high|The charging voltage is too high, usually a faulty voltage regulator. It can damage the battery and electronics.|Have the alternator and regulator checked soon.
+P0571|2|Brake switch circuit|The brake pedal switch signal is faulty. Cruise control may not work, and the brake lights may be affected.|Check that the brake lights work, then the switch at the pedal.
+
+# ------------------------------------------------------------------ engine computer and outputs
+P0600|2|Engine computer communication fault|The engine computer lost contact with another module.|Check the battery and the computer's connectors. If it comes back, have it diagnosed.
+P0601|3|Engine computer memory error|The engine computer found an error in its own memory.|Have it diagnosed: the computer may need reprogramming or replacing.
+P0603|2|Engine computer lost its saved memory|The computer's saved values were lost, often after a battery disconnect or a weak battery.|Clear the code. If it comes back, check the battery and the computer's power and ground.
+P0606|3|Engine computer processor fault|The engine computer found a fault in its own processor.|Have it diagnosed soon.
+P0627|3|Fuel pump control circuit|An electrical fault in the fuel pump's control. The engine may not start or may stall.|Have the fuel pump relay, fuse and wiring checked soon.
+P0641|2|Sensor supply voltage A circuit|The 5 V supply the computer feeds to several sensors is out of range, so those sensors read wrong.|Have the sensor wiring checked for a short.
+
+# ------------------------------------------------------------------ transmission
+P0700|2|Transmission computer has a fault|The engine computer reports that the transmission computer has stored its own codes. The gearbox may be in a limp mode.|Read the transmission codes with a tool that supports them.
+P0705|2|Gear selector position sensor|The signal for which gear is selected (P, R, N, D) is faulty. Starting and shifting may be affected.|Check the sensor's adjustment and wiring.
+P0715|2|Transmission input speed sensor|The gearbox's input speed signal is faulty. Shifts may be harsh or the gearbox may hold one gear.|Check the sensor and wiring.
+P0720|2|Transmission output speed sensor|The gearbox's output speed signal is faulty. Shifts and the speedometer may be affected.|Check the sensor and wiring.
+P0730|3|Wrong gear ratio|The gearbox isn't in the ratio it should be: slipping, low fluid or an internal fault.|Check the gearbox fluid level and have it checked soon; driving on can make the damage worse.
+P0740|2|Torque converter lock-up circuit|An electrical fault in the torque converter lock-up control. Fuel use goes up.|Check the wiring and solenoid.
+P0741|2|Torque converter lock-up not engaging|The torque converter doesn't lock up as it should. Fuel use goes up and the gearbox may run hot.|Check the gearbox fluid and have it checked.
+P0750,P0755|2|Shift solenoid circuit|An electrical fault in one of the gearbox's shift solenoids. Some gears may be missing.|Check the gearbox fluid and wiring, then have the gearbox checked.
+P0841|2|Transmission fluid pressure sensor|The gearbox fluid pressure reading doesn't make sense.|Check the gearbox fluid level, then have it checked.
+
+# ------------------------------------------------------------------ other common generic codes
+P0A80|2|Hybrid battery pack worn|The hybrid battery's cells have drifted apart; the pack is wearing out.|Have the hybrid battery tested. Driving on is usually possible, but range and power drop.
+P2096|2|Fuel mixture too lean after the catalytic converter (bank 1)|The rear oxygen sensor reports lean exhaust: often an exhaust leak or a lean mixture.|Check for exhaust leaks and the fuel trims.
+P2097|2|Fuel mixture too rich after the catalytic converter (bank 1)|The rear oxygen sensor reports rich exhaust.|Check the fuel trims and the front oxygen sensor.
+P2101|3|Throttle motor control fault|The electronic throttle doesn't move as the computer commands. The car may limit power.|Have the throttle body and its wiring checked soon.
+P2135|3|Throttle position sensors disagree|The two throttle position signals don't agree. The car limits power for safety.|Have the throttle body and wiring checked soon.
+P2138|3|Accelerator pedal sensors disagree|The two accelerator pedal signals don't agree. The car limits power for safety.|Have the pedal sensor and wiring checked soon.
+P2187|2|Fuel mixture too lean at idle (bank 1)|The engine runs lean at idle but not at speed. Almost always a vacuum leak.|Look for cracked hoses, a leaking intake gasket or the PCV valve.
+P2188|2|Fuel mixture too rich at idle (bank 1)|The engine runs rich at idle: a leaking injector or purge valve.|Check the purge valve and injectors.
+P2195|2|Front oxygen sensor stuck lean (bank 1 sensor 1)|The front oxygen sensor reads lean and doesn't respond to the fuel the computer adds.|Check for air leaks near the sensor, then replace the sensor.
+P2196|2|Front oxygen sensor stuck rich (bank 1 sensor 1)|The front oxygen sensor reads rich and doesn't respond.|Check the fuel trims, then replace the sensor.
+P2270|1|Rear oxygen sensor stuck lean (bank 1 sensor 2)|The rear oxygen sensor reads lean all the time, often an exhaust leak.|Check for exhaust leaks, then the sensor.
+P2271|1|Rear oxygen sensor stuck rich (bank 1 sensor 2)|The rear oxygen sensor reads rich all the time.|Check the sensor and the fuel mixture.
+P2610|1|Engine computer engine-off timer|The computer's internal timer for engine-off time doesn't work as expected.|Usually needs a software update or computer repair; the car drives normally.
+
+# ------------------------------------------------------------------ families: the fallback for codes without their own line
+P00xx|2|Fuel, air or emissions control|A code in the fuel, air and emissions group.|Check the live data for fuel trims and sensor values, and have it diagnosed.
+P01xx,P02xx|2|Fuel and air metering|A code about the fuel mixture or a sensor that measures air, fuel or temperature.|Check the live data for fuel trims and sensor values.
+P03xx|3|Ignition system or misfire|A code about the ignition or a misfire. Misfires can damage the catalytic converter.|Drive gently and have it checked soon.
+P04xx|1|Emissions control|A code about the emissions controls (EGR, catalytic converter, fuel vapour system).|Usually not urgent; have it checked.
+P05xx|2|Speed, idle or engine inputs|A code about road speed, idle speed or another engine input.|Have it checked.
+P06xx|2|Engine computer or its outputs|A code about the engine computer or a circuit it drives.|Check the battery and connectors, then have it diagnosed.
+P07xx,P08xx,P09xx|2|Transmission|A code about the gearbox.|Check the gearbox fluid and have it diagnosed.
+P0Axx,P0Bxx,P0Cxx|2|Hybrid or electric drive system|A code about the hybrid or electric drive.|Have it checked by a workshop that services hybrids.
+P1xxx|2|Carmaker-specific engine or gearbox code|Your car's maker defines this code, so its meaning depends on the make.|Search the code together with your car's make and model.
+P2xxx|2|Fuel, air, emissions or throttle|A newer generic code about fuel, air, emissions or the throttle.|Check the live data and have it diagnosed.
+P3xxx|2|Engine or gearbox|A code about the engine or gearbox; some of these are carmaker-specific.|Search the code with your car's make, or have it diagnosed.
+B00xx|3|Airbag or seat belt system|A fault in the airbags or seat belt tensioners. They may not work in a crash.|Have it checked soon.
+Bxxxx|1|Body electronics|A code from the body electronics: lights, locks, windows, climate or similar.|Usually not urgent; have it checked.
+Cxxxx|2|Brakes, steering or suspension|A code from the chassis systems. ABS or stability control may be off; the normal brakes still work.|Drive carefully and have it checked soon.
+Uxxxx|2|Communication between modules|Two of the car's computers can't talk to each other properly.|Check the battery first, then have the wiring and modules checked.
+xxxxx|2|Unknown code|This code isn't in the app's list yet.|Search the code together with your car's make and model.

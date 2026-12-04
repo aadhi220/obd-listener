@@ -107,12 +107,13 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
             if (elm == null) { Store.dtcError = "car not connected"; Store.version++; continue }
             try {
                 when (c) {
-                    "dtc" -> { Store.dtc = elm.dtcs(0x03) to elm.dtcs(0x07); Store.dtcError = null }
+                    "dtc" -> { Store.dtc = elm.report(); Store.dtcError = null; readMil(elm) }
                     "clear" -> {
                         // read what is being cleared first, so the drive keeps a record of it
                         val before = elm.dtcs(0x03) to elm.dtcs(0x07)
                         val ok = elm.clearDtcs()
-                        Store.dtc = elm.dtcs(0x03) to elm.dtcs(0x07)
+                        Store.dtc = elm.report()
+                        readMil(elm)
                         if (ok) {
                             val by = if (Settings.get(ctx).mode == Settings.PHONE) "phone" else "head unit"
                             Recorder.event("dtc_clear", "codes=${before.first.joinToString(" ")};" +
@@ -123,6 +124,12 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
             } catch (e: Exception) { Store.dtcError = e.message }
             Store.version++
         }
+    }
+
+    /** The check-engine light and code count (PID 01) read with the codes, so the two never disagree. */
+    private fun readMil(elm: Elm) {
+        try { elm.readPids(listOf(0x01))[0x01]?.let { raw -> Channels.decode(0x01, raw)?.let { Store.publish(mapOf("monitor" to it)) } } }
+        catch (_: Exception) { }
     }
 
     fun shutdown() { stopFlag = true; interrupt(); transport?.close() }

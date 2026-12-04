@@ -133,9 +133,9 @@ class PhoneActivity : PhoneScreen() {
 
             // one tile per job
             val (held, _) = PhoneSync.held(this@PhoneActivity)
-            val codes = Store.dtc?.let { (stored, pending) ->
-                if (stored.isEmpty() && pending.isEmpty()) "No codes at last read" else "${stored.size} stored, ${pending.size} pending"
-            } ?: "Read and clear"
+            val codes = Store.dtc?.let { d ->
+                if (d.isEmpty) "No codes at last read" else "${d.all.size} ${if (d.all.size == 1) "code" else "codes"} at last read"
+            } ?: "Read, explain and clear"
             val tiles = listOf(
                 Tile("Dashboard", "Gauges and charts, live") { openDash("live") },
                 Tile("Trouble codes", codes) { open(CodesActivity::class.java) },

@@ -548,7 +548,7 @@ class MainActivity : Activity() {
                     if (!askedLive && Store.state == "live") { askedLive = true; Store.dtcError = null; Connection.request("dtc") }
                     val dtc = Store.dtc; val err = Store.dtcError?.takeIf { askedLive }
                     body.text = when {
-                        dtc != null -> "Stored: ${dtc.first.joinToString(", ").ifEmpty { "none" }}\nPending: ${dtc.second.joinToString(", ").ifEmpty { "none" }}"
+                        dtc != null -> codesText(dtc)
                         err != null -> "Couldn't read codes: $err" + if (Store.state != "live") "\nState: ${Store.state} ${Store.detail}" else ""
                         else -> "Asking the car…  (${Store.state}${if (Store.detail.isNotEmpty()) " · " + Store.detail.take(60) else ""})" +
                             if (System.currentTimeMillis() - started > 20000) "\nThe car isn't answering yet: is the ignition on and the adapter in range?" else ""
@@ -558,6 +558,16 @@ class MainActivity : Activity() {
             }
             ui.postDelayed(tick, 300)
         }
+    }
+
+    /** The codes with their titles, one per line, grouped by kind; or "No codes". */
+    private fun codesText(d: com.obdl.obd.DtcReport): String {
+        if (d.isEmpty) return "No codes: the engine computer reports nothing stored, pending or permanent."
+        val info = DtcInfo.get(this)
+        fun group(name: String, codes: List<String>) = if (codes.isEmpty()) null else
+            "$name:\n" + codes.joinToString("\n") { c -> info.describe(c).let { "  $c  ${it.title}  ·  ${DtcInfo.severityText(it.severity)}" } }
+        val ff = d.freeze?.let { f -> "\nFreeze frame for ${f.code}: " + FreezeText.line(f) }
+        return listOfNotNull(group("Stored", d.stored), group("Pending", d.pending), group("Permanent", d.permanent), ff).joinToString("\n")
     }
 
     private fun confirmClear() {

@@ -234,8 +234,9 @@ object Renderer {
         when {
             err != null -> text(c, err, 12f, h * 0.5f, h * 0.1f, T.warn, A.LEFT, false)
             d == null -> text(c, "tap here to read", 12f, h * 0.5f, h * 0.1f, T.muted, A.LEFT, false)
-            d.first.isEmpty() && d.second.isEmpty() -> text(c, "No codes", 12f, h * 0.5f, h * 0.18f, T.ok, A.LEFT)
-            else -> (d.first.map { it to "stored" } + d.second.map { it to "pending" }).take(4).forEachIndexed { i, (code, kind) ->
+            d.isEmpty -> text(c, "No codes", 12f, h * 0.5f, h * 0.18f, T.ok, A.LEFT)
+            else -> (d.stored.map { it to "stored" } + d.pending.map { it to "pending" } + d.permanent.filter { it !in d.stored }
+                .map { it to "permanent" }).take(4).forEachIndexed { i, (code, kind) ->
                 val y = h * (0.42f + i * 0.17f)
                 text(c, code, 12f, y, h * 0.15f, if (kind == "stored") T.alarm else T.warn, A.LEFT)
                 text(c, kind, w * 0.45f, y, h * 0.1f, T.muted, A.LEFT, false)
