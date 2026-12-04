@@ -24,9 +24,15 @@ interface Extension {
     /** A short message for the user, or null. Non-null rings the dashboard's status dot and shows on the phone screen. */
     fun notice(): String? = null
 
-    /** A section for head-unit settings and the phone screen, or null. */
+    /** A section for head-unit settings and the phone's settings screen, or null. */
     fun section(act: Activity, kit: Ui): View? = null
+
+    /** Extra tiles for the phone's home screen, after the built-in ones. */
+    fun tiles(act: Activity): List<Tile> = emptyList()
 }
+
+/** A home-screen tile: a job the user can open. [caption] is one short line under the title. */
+class Tile(val title: String, val caption: String, val open: (Activity) -> Unit)
 
 object Extensions {
     private val list = CopyOnWriteArrayList<Extension>()
@@ -39,4 +45,5 @@ object Extensions {
     fun extras(ctx: Context, e: Bundle) = list.forEach { it.extras(ctx, e) }
     fun hasNotice() = list.any { it.notice() != null }
     fun notices() = list.mapNotNull { it.notice() }
+    fun tiles(act: Activity) = list.flatMap { it.tiles(act) }
 }

@@ -5,14 +5,13 @@
             android:name=".MainActivity"
             android:exported="true"
             android:launchMode="singleTask"
-            android:screenOrientation="sensorLandscape"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|density|uiMode">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
-        <!-- Phone mode; also opened by the obdsync://pair link in a head unit's or laptop's pairing QR -->
+        <!-- The phone's home screen; also opened by the obdsync://pair link in a head unit's or laptop's pairing QR -->
         <activity
             android:name=".PhoneActivity"
             android:exported="true"
@@ -26,5 +25,14 @@
                 <data android:scheme="obdsync" android:host="pair" />
             </intent-filter>
         </activity>
+        <!-- The phone's screens under the home screen (PhoneActivity) -->
+        <activity android:name=".PhoneSettingsActivity" android:exported="false" android:theme="@style/Theme.Obd.Phone"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|density|uiMode" />
+        <activity android:name=".CodesActivity" android:exported="false" android:theme="@style/Theme.Obd.Phone"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|density|uiMode" />
+        <activity android:name=".DrivesActivity" android:exported="false" android:theme="@style/Theme.Obd.Phone"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|density|uiMode" />
+        <activity android:name=".DevicesActivity" android:exported="false" android:theme="@style/Theme.Obd.Phone"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|density|uiMode" />
     </application>
 </manifest>

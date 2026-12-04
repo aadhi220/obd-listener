@@ -36,7 +36,8 @@ downloads `obd-dash-<version>.apk` from the public releases over HTTPS, checks i
 allow installs from OBD Dash (**Allow installs** opens that switch). Your settings and recordings are kept.
 
 Nothing is downloaded or installed without a tap. A quiet check runs at most once a day when there is a network
-and only draws a ring around the status dot. On the phone the same panel is at the bottom of the phone screen.
+and only draws a ring around the status dot. On the phone the same panel is in Settings (the gear on the home
+screen), and the home screen shows a short notice when an update is ready.
 
 An install signed with another key (a debug build) can't take the update; Android refuses it and the panel says
 so.
@@ -90,22 +91,32 @@ the dashboard plays it, with a replay bar at the bottom of the usable area (neve
 
 ## Phone mode and pairing
 
-The same APK also runs on a phone. On first launch it asks how the device is used: **Head unit** (everything
-above) or **Phone**. Phone mode carries drives from the head unit to a laptop with no server (see
-[docs/SYNC_DESIGN.md](../docs/SYNC_DESIGN.md)), and is a full dashboard of its own.
+The same APK also runs on a phone, and a phone is the default. On first launch a phone goes straight to the
+phone's home screen. A device with no phone radio and a landscape screen (most likely a head unit) is asked how it
+is used: **Head unit** (everything above) or **Phone**. Phone mode is a full scanner of its own, and also carries
+drives from the head unit to a laptop with no server (see [docs/SYNC_DESIGN.md](../docs/SYNC_DESIGN.md)).
 
-**Your car (phone screen):**
+**Home screen:** follows the system light or dark setting, in portrait or landscape.
 
-- **Live dashboard:** the same layouts as the head unit, full screen, with no dead strip. It defaults to the
-  PC-size `drive` layout.
-  - It connects to the OBD adapter itself and records drives like the head unit.
-  - Settings (the dot, top right) cover the adapter, layout, recording, replay and codes.
-  - The adapter takes one connection, so use it when the head unit isn't connected.
-- **Replay a drive:** the timeline replay from the head unit, over the phone's own recordings and the drives it
-  collected from head units.
-- **Trouble codes:** reads stored and pending codes and shows them. If the car is still connecting, it asks
-  again once the car answers. **Clear codes…** always asks first.
-- **Back / ✕** return to the phone screen.
+- **Your car:** the adapter connection, with **Connect** / **Disconnect**. While connected it shows speed, engine
+  rpm, coolant and battery voltage, the protocol, values per second, and whether the drive is being recorded.
+  Before an adapter is chosen it offers **Choose adapter**.
+  - One connection serves every screen: the home screen, the dashboard and Trouble codes share it.
+  - Leaving the app from the home screen disconnects. Replaying a drive also disconnects.
+  - The adapter takes one connection, so the phone can't use it while the head unit is connected.
+- **Tiles**, two per row (four on a wide screen). A build can add its own tiles through `Extension`.
+  - **Dashboard:** the same layouts as the head unit, full screen, with no dead strip. It defaults to the PC-size
+    `drive` layout. Its dot opens the same settings panel as on the head unit.
+  - **Trouble codes:** reads stored and pending codes as soon as it opens (connecting first if needed). If the car
+    is still connecting, it asks again once the car answers. **Clear codes…** works only while the car answers,
+    and always asks first.
+  - **Drives:** the phone's own recordings and the drives collected from head units, newest first. Tap one to
+    replay it on the dashboard with the timeline.
+  - **Paired devices:** paired head units and laptops, Sync and Unpair, and pairing a new one (below).
+- **Settings** (the gear): adapter type, Bluetooth scan or Wi-Fi address, the car's numbers, drive recording,
+  dashboard layout and layout sync from the PC, the build's own sections (App updates on the GitHub build), and
+  **Use this device as the head unit instead**. Changes are saved when you leave the screen.
+- **Back** returns to the screen before. In the dashboard, **Back / ✕** return to the home screen.
 
 - **Upgrades:** an install that already has settings stays a head unit without asking.
 - **On the head unit:** go to Settings → **Phone sync** → **Pair a phone**. A QR code appears in the top of the
@@ -137,8 +148,8 @@ above) or **Phone**. Phone mode carries drives from the head unit to a laptop wi
     head units, the phone sends every drive the laptop doesn't list, including the phone's own recordings, and
     counts the ones a laptop has confirmed.
   - **Testing:** `tools/sync_test_listener.py` plays the head unit from a PC. Use
-    `adb reverse tcp:28791 tcp:28791` plus `--es synchost 127.0.0.1` on PhoneActivity, because the emulator's
-    own route to the PC truncates responses.
+    `adb reverse tcp:28791 tcp:28791` plus `--es synchost 127.0.0.1` on PhoneActivity (it hands it to the Paired
+    devices screen), because the emulator's own route to the PC truncates responses.
 - **Unpairing:** either side can unpair, which discards the key. **Switch to phone mode** / **Switch to
   head-unit mode** changes the mode later.
 
@@ -213,8 +224,15 @@ daily check, the update notice and the App updates panel.
 | `Renderer.kt` | dash | widget drawing, a 1:1 port of `obddash/static/widgets.js` |
 | `DashView.kt` | dash | draws inside the safe area, ~15 fps redraw, swipe/tap handling |
 | `SafeArea.kt`, `SafeAreaEditor.kt` | dash | the four safe-area margins, and the full-screen editor for them |
-| `MainActivity.kt` | dash | full screen, permissions, mode picker, settings panel and pairing QR fitted to the safe area |
-| `PhoneActivity.kt` | dash | phone mode screen, `obdsync://pair` links, paste fallback |
+| `Connection.kt` | dash | the app's one adapter connection (owns the `Poller`), shared by every screen; Bluetooth permissions |
+| `AdapterScan.kt` | dash | 8-second Bluetooth LE scan for adapters |
+| `MainActivity.kt` | dash | the dashboard: full screen, mode picker, settings panel and pairing QR fitted to the safe area |
+| `PhoneScreen.kt` | dash | base for the phone screens: light/dark, system-bar insets, top bar, live redraw |
+| `PhoneActivity.kt` | dash | phone home screen: connection card and tiles; hands `obdsync://pair` links to Paired devices |
+| `CodesActivity.kt` | dash | phone Trouble codes screen |
+| `DrivesActivity.kt` | dash | phone Drives list, opens a replay |
+| `DevicesActivity.kt` | dash | phone Paired devices: sync status, pairing links, paste fallback |
+| `PhoneSettingsActivity.kt` | dash | phone Settings |
 | `Sync.kt` | dash | sync listener: signed-request check, replay window, drive index with sha256 cache, mDNS |
 | `PhoneSync.kt` | dash | phone side: discovery (last IP, mDNS, subnet probe), signed client, resumable verified drive pull |
 | `Pairing.kt` | dash | device ids, pairing keys, paired-device lists, link building and checking |

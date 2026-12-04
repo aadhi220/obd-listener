@@ -1,12 +1,7 @@
 package com.obdl.dash
 
-import android.Manifest
-import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
-import android.bluetooth.BluetoothAdapter
-import android.bluetooth.le.ScanCallback
-import android.bluetooth.le.ScanResult
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -34,7 +29,6 @@ import com.obdl.obd.Vehicle
 
 class MainActivity : Activity() {
     private lateinit var dash: DashView
-    private var poller: Poller? = null
     private val ui = Handler(Looper.getMainLooper())
 
     override fun onCreate(b: Bundle?) {
@@ -42,11 +36,15 @@ class MainActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         applyIntent(intent)
         phoneDash = intent?.getBooleanExtra("phoneDash", false) == true
+        // phone first: a new install on a phone goes straight to the phone screens; a device that looks like a
+        // head unit gets asked
+        if (Settings.get(this).mode == "" && !looksLikeHeadUnit()) { val s = Settings.get(this); setMode(s, Settings.PHONE); s.save(this) }
         if (Settings.get(this).mode == Settings.PHONE && !phoneDash) { openPhoneMode(); return }
-        dash = DashView(this, ::openSettings) { poller?.request("dtc") }
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        dash = DashView(this, ::openSettings) { Connection.request("dtc") }
         setContentView(dash)
         loadLayout()
-        if (phoneDash) { startPhoneDash(intent?.getStringExtra("open")); return }
+        if (phoneDash) { startPhoneDash(intent?.getStringExtra("open"), intent?.getStringExtra("file")); return }
         if (Settings.get(this).mode == "") { ui.post { pickMode() }; return }
         startHeadUnit()
         if (intent?.getBooleanExtra("pair", false) == true) ui.post { showPairQr() }
@@ -60,15 +58,20 @@ class MainActivity : Activity() {
     private var phoneDash = false
     private var phoneOpen: String? = null
 
-    private fun startPhoneDash(open: String?) {
+    private fun startPhoneDash(open: String?, file: String? = null) {
         phoneOpen = open
         started = true
         when (open) {
-            "replay" -> ui.post { pickReplay(null) }
-            "codes" -> { ensurePermissions(); restartPoller(); ui.post { showCodes() } }
-            else -> { ensurePermissions(); restartPoller() }
+            "replay" -> ui.post { file?.let { java.io.File(it) }?.takeIf { it.isFile }?.let { startReplay(it) } ?: pickReplay(null) }
+            "codes" -> { ensurePermissions(); Connection.connect(this); ui.post { showCodes() } }
+            // keep the link the phone's home screen made, if any
+            else -> { ensurePermissions(); Connection.connect(this) }
         }
     }
+
+    /** No phone radio and a landscape screen: most likely a car head unit. */
+    private fun looksLikeHeadUnit() = !packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY) &&
+        resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
 
     /** --es replay drive-20261124-020946.csv (or "latest") starts a replay; handy for testing. */
     private fun replayExtra(i: Intent?) {
@@ -94,9 +97,9 @@ class MainActivity : Activity() {
         if (!applyIntent(i)) return
         if (i.getBooleanExtra("phoneDash", false)) {
             phoneDash = true; setIntent(i); loadLayout()
-            poller?.shutdown(); endReplay(); startPhoneDash(i.getStringExtra("open")); return
+            endReplay(); startPhoneDash(i.getStringExtra("open"), i.getStringExtra("file")); return
         }
-        if (Settings.get(this).mode == Settings.PHONE) { poller?.shutdown(); openPhoneMode(); return }
+        if (Settings.get(this).mode == Settings.PHONE) { Connection.disconnect(); openPhoneMode(); return }
         loadLayout(); if (started) restartPoller()
         if (i.getBooleanExtra("pair", false)) showPairQr()
         replayExtra(i)
@@ -153,13 +156,15 @@ class MainActivity : Activity() {
     }
 
     private fun restartPoller() {
-        poller?.shutdown()
         endReplay()
-        Store.clear(); Store.dtc = null; Store.dtcError = null
-        poller = Poller(applicationContext).also { it.isDaemon = true; it.start() }
+        Connection.reconnect(this)
     }
 
-    override fun onDestroy() { poller?.shutdown(); Recorder.stop(); player?.shutdown(); sync?.shutdown(); ui.removeCallbacksAndMessages(null); super.onDestroy() }
+    /** On a phone the connection belongs to the phone screens, which stay open behind the dashboard. */
+    override fun onDestroy() {
+        if (!phoneDash) { Connection.disconnect(); Recorder.stop() }
+        player?.shutdown(); sync?.shutdown(); ui.removeCallbacksAndMessages(null); super.onDestroy()
+    }
 
     // ------------------------------------------------------------------ replay of recorded drives
     private var player: ReplayPlayer? = null
@@ -172,7 +177,7 @@ class MainActivity : Activity() {
                 ui.post { status?.text = "can't replay ${f.name}: ${e.message}" }; return@Thread
             }
             ui.post {
-                poller?.shutdown(); poller = null
+                Connection.disconnect()
                 endReplay()
                 Store.clear(); Store.dtc = null
                 val pl = ReplayPlayer(data).also { it.isDaemon = true }
@@ -227,15 +232,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun blePermissions(): Array<String> =
-        if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
-        else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
-
-    private fun ensurePermissions() {
-        if (Build.VERSION.SDK_INT < 23) return
-        val missing = blePermissions().filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-        if (missing.isNotEmpty()) requestPermissions(missing.toTypedArray(), 1)
-    }
+    private fun ensurePermissions() { Connection.askPermissions(this) }
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
@@ -469,7 +466,7 @@ class MainActivity : Activity() {
             btn("Pair a phone", Ui.Kind.PRIMARY) { settings.dismiss(); showPairQr() },
             btn("Switch to phone mode") {
                 val st = Settings.get(this); setMode(st, Settings.PHONE); st.save(this)
-                settings.dismiss(); poller?.shutdown(); openPhoneMode()
+                settings.dismiss(); Connection.disconnect(); openPhoneMode()
             },
         ))
     }
@@ -489,7 +486,7 @@ class MainActivity : Activity() {
             val side = minOf(safe.height(), safe.width() / 2) - dp(20)
             val info = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), 0, 0, 0) }
             info.addView(label("Pair a phone", 22, "#e8ecf2"))
-            info.addView(label("1. Install OBD Dash on the phone and choose Phone mode.\n" +
+            info.addView(label("1. Install ${PhoneScreen.appName(this)} on the phone and choose Phone mode.\n" +
                 "2. Point the phone's camera at this code.\n" +
                 "3. Tap the obdsync link it shows, then tap Pair.", 17, "#c9d1dc"))
             info.addView(label("Head unit: ${s.deviceName}  ·  id ${s.deviceId.take(8)}"))
@@ -520,13 +517,13 @@ class MainActivity : Activity() {
     /** Reads stored and pending codes through the adapter and shows them as soon as they arrive. */
     private fun showCodes() {
         Store.dtc = null; Store.dtcError = null
-        poller?.request("dtc")
+        Connection.request("dtc")
         topDialog { col, d ->
             col.addView(label("Trouble codes", 20, "#e8ecf2"))
             val body = label("Asking the car…", 17, "#c9d1dc")
             col.addView(body)
             col.addView(row(
-                btn("Read again") { Store.dtc = null; Store.dtcError = null; body.text = "Asking the car…"; poller?.request("dtc") },
+                btn("Read again") { Store.dtc = null; Store.dtcError = null; body.text = "Asking the car…"; Connection.request("dtc") },
                 btn("Clear codes…", Ui.Kind.DANGER) { confirmClear() },
                 btn("Close") { d.dismiss() },
             ))
@@ -536,7 +533,7 @@ class MainActivity : Activity() {
                 override fun run() {
                     if (!d.isShowing) return
                     // a request made while still connecting fails with "car not connected": ask again once live
-                    if (!askedLive && Store.state == "live") { askedLive = true; Store.dtcError = null; poller?.request("dtc") }
+                    if (!askedLive && Store.state == "live") { askedLive = true; Store.dtcError = null; Connection.request("dtc") }
                     val dtc = Store.dtc; val err = Store.dtcError?.takeIf { askedLive }
                     body.text = when {
                         dtc != null -> "Stored: ${dtc.first.joinToString(", ").ifEmpty { "none" }}\nPending: ${dtc.second.joinToString(", ").ifEmpty { "none" }}"
@@ -555,28 +552,15 @@ class MainActivity : Activity() {
         topDialog { col, d ->
             col.addView(label("Clear all trouble codes?", 20, "#e8ecf2"))
             col.addView(label("This erases stored codes, freeze-frame data and readiness monitors, and turns the check-engine light off. It cannot be undone."))
-            col.addView(row(btn("Cancel") { d.dismiss() }, btn("Clear codes", Ui.Kind.DANGER) { poller?.request("clear"); d.dismiss() }))
+            col.addView(row(btn("Cancel") { d.dismiss() }, btn("Clear codes", Ui.Kind.DANGER) { Connection.request("clear"); d.dismiss() }))
         }
     }
 
-    @SuppressLint("MissingPermission")
     private fun scan(list: LinearLayout, target: EditText) {
-        val scanner = BluetoothAdapter.getDefaultAdapter()?.bluetoothLeScanner
         list.removeAllViews()
-        if (scanner == null) { list.addView(label("Bluetooth is off or unavailable")); return }
-        val seen = HashSet<String>()
-        val cb = object : ScanCallback() {
-            override fun onScanResult(type: Int, r: ScanResult) {
-                val a = r.device.address
-                if (!seen.add(a)) return
-                val name = r.scanRecord?.deviceName ?: r.device.name ?: "(no name)"
-                ui.post { list.addView(btn("$name  $a  ${r.rssi} dBm") { target.setText(a) }) }
-            }
-        }
-        try {
-            scanner.startScan(cb)
-            list.addView(label("scanning 8 s…"))
-            ui.postDelayed({ try { scanner.stopScan(cb) } catch (_: Exception) { } }, 8000)
-        } catch (e: SecurityException) { list.addView(label("Bluetooth permission needed: ${e.message}")) }
+        AdapterScan.start(
+            onFound = { name, address, rssi -> list.addView(btn("$name  $address  $rssi dBm") { target.setText(address) }) },
+            onMessage = { list.addView(label(it)) },
+        )
     }
 }
