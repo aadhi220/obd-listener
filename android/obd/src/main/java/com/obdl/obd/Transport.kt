@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothSocket
 import android.content.Context
 import android.os.Build
 import java.io.ByteArrayOutputStream
@@ -75,6 +76,95 @@ class TcpTransport(host: String, port: Int) : Transport {
     }
 
     override fun close() { try { sock.close() } catch (_: Exception) { } }
+}
+
+/**
+ * Classic Bluetooth ELM327 adapters (the common "OBDII" clones): the serial port profile over RFCOMM. The
+ * adapter must be paired in Android's Bluetooth settings first. A reader thread fills a buffer, so reads can
+ * time out like the other transports.
+ */
+@SuppressLint("MissingPermission")
+class ClassicTransport(mac: String) : Transport {
+    override val name = "bt:$mac"
+    private val lock = Object()
+    private val rx = ByteArrayOutputStream()
+    private val sock: BluetoothSocket
+    private val out: OutputStream
+    @Volatile private var failure: String? = null
+    @Volatile private var closed = false
+
+    init {
+        val ad = BluetoothAdapter.getDefaultAdapter() ?: throw IllegalStateException("no Bluetooth adapter")
+        if (!ad.isEnabled) throw IllegalStateException("Bluetooth is off")
+        val dev = ad.getRemoteDevice(mac.uppercase())
+        try { ad.cancelDiscovery() } catch (_: Exception) { }  // discovery slows RFCOMM connects down a lot
+        sock = open(dev)
+        out = sock.outputStream
+        val inp = sock.inputStream
+        Thread({
+            val b = ByteArray(1024)
+            try {
+                while (true) {
+                    val n = inp.read(b)
+                    if (n < 0) break
+                    synchronized(lock) { rx.write(b, 0, n); lock.notifyAll() }
+                }
+            } catch (_: Exception) { }
+            if (!closed) failure = "Bluetooth connection lost"
+            synchronized(lock) { lock.notifyAll() }
+        }, "bt-reader").apply { isDaemon = true; start() }
+    }
+
+    /** The standard SPP socket, then the insecure one, then channel 1 directly: cheap clones differ. */
+    private fun open(dev: BluetoothDevice): BluetoothSocket {
+        val ways = listOf<() -> BluetoothSocket>(
+            { dev.createRfcommSocketToServiceRecord(SPP) },
+            { dev.createInsecureRfcommSocketToServiceRecord(SPP) },
+            { dev.javaClass.getMethod("createRfcommSocket", Int::class.javaPrimitiveType).invoke(dev, 1) as BluetoothSocket },
+        )
+        var last: Exception? = null
+        for (make in ways) {
+            var s: BluetoothSocket? = null
+            try { s = make(); s.connect(); return s } catch (e: Exception) {
+                last = e; try { s?.close() } catch (_: Exception) { }
+            }
+        }
+        throw IllegalStateException("can't open the Bluetooth adapter (is it paired and switched on?): ${last?.message ?: last}")
+    }
+
+    override fun write(data: ByteArray) {
+        failure?.let { throw IllegalStateException(it) }
+        out.write(data); out.flush()
+    }
+
+    override fun readUntilPrompt(timeoutMs: Long): Pair<String, Boolean> {
+        val end = System.currentTimeMillis() + timeoutMs
+        synchronized(lock) {
+            while (true) {
+                val b = rx.toByteArray()
+                val i = b.indexOf('>'.code.toByte())
+                if (i >= 0) {
+                    rx.reset(); rx.write(b, i + 1, b.size - i - 1)
+                    return String(b, 0, i + 1, Charsets.US_ASCII) to true
+                }
+                failure?.let { throw IllegalStateException(it) }
+                val left = end - System.currentTimeMillis()
+                if (left <= 0) break
+                lock.wait(left)
+            }
+            val s = String(rx.toByteArray(), Charsets.US_ASCII); rx.reset()
+            return s to false
+        }
+    }
+
+    override fun resetInput() { synchronized(lock) { rx.reset() } }
+
+    override fun close() { closed = true; try { sock.close() } catch (_: Exception) { } }
+
+    companion object {
+        /** Serial port profile. */
+        val SPP: UUID = UUID.fromString("00001101-0000-1000-8000-00805f9b34fb")
+    }
 }
 
 /** BLE ELM327 clones ("OBDBLE", Vgate, ...): a serial-like notify/write characteristic pair. */

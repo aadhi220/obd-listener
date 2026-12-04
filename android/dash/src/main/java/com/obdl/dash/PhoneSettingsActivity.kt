@@ -17,6 +17,8 @@ import com.obdl.obd.Vehicle
 class PhoneSettingsActivity : PhoneScreen() {
     private var form: Form? = null
     private val sections = HashMap<Extension, View>()
+    /** The kind of the chosen Bluetooth adapter: "bt" (classic) or "ble". Set when the user picks one from the list. */
+    private var btKind = "bt"
 
     /** The editable fields of the current render. */
     private class Form(val kinds: RadioGroup, val bleId: Int, val mac: EditText, val tcp: EditText, val gears: EditText,
@@ -28,7 +30,7 @@ class PhoneSettingsActivity : PhoneScreen() {
         val f = form ?: return
         val s = Settings.get(this)
         val before = Triple(s.sourceKind, s.bleMac, s.tcp)
-        s.sourceKind = if (f.kinds.checkedRadioButtonId == f.bleId) "ble" else "tcp"
+        s.sourceKind = if (f.kinds.checkedRadioButtonId == f.bleId) btKind else "tcp"
         s.bleMac = f.mac.text.toString().trim(); s.tcp = f.tcp.text.toString().trim()
         s.record = f.record.isChecked
         s.layout = f.layout.selectedItem?.toString() ?: s.layout
@@ -52,13 +54,20 @@ class PhoneSettingsActivity : PhoneScreen() {
             val kinds = RadioGroup(this@PhoneSettingsActivity).apply { orientation = RadioGroup.VERTICAL }
             val rBle = radio("Bluetooth adapter"); val rTcp = radio("Wi-Fi adapter")
             kinds.addView(rBle); kinds.addView(rTcp)
-            kinds.check(if (s.sourceKind == "ble") rBle.id else rTcp.id)
-            val mac = input(s.bleMac, hint = "Tap Scan to find your adapter")
+            kinds.check(if (s.sourceKind == "tcp") rTcp.id else rBle.id)
+            if (s.sourceKind == "ble" || s.sourceKind == "bt") btKind = s.sourceKind
+            val mac = input(s.bleMac, hint = "Tap Find to choose your adapter")
+            val kindLabel = caption(kindText())
             val found = column()
             val tcp = input(s.tcp, hint = "192.168.0.10:35000")
             val bleBox = column().apply {
                 addView(caption("Adapter address")); addView(space(4))
-                addView(split(mac, button("Scan") { scan(found, mac) })); addView(found)
+                addView(split(mac, button("Find") { find(found, mac, kindLabel) })); addView(kindLabel); addView(found)
+                addView(space(6))
+                addView(caption("A classic Bluetooth adapter must be paired with this phone first, in Android's Bluetooth settings. Its PIN is usually 1234 or 0000."))
+                addView(button("Open Bluetooth settings", Ui.Kind.GHOST) {
+                    try { startActivity(Intent(android.provider.Settings.ACTION_BLUETOOTH_SETTINGS)) } catch (_: Exception) { }
+                })
             }
             val tcpBox = column().apply { addView(caption("Adapter address (host:port)")); addView(space(4)); addView(tcp) }
             fun showKind() { bleBox.visibility = if (kinds.checkedRadioButtonId == rBle.id) View.VISIBLE else View.GONE; tcpBox.visibility = if (bleBox.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
@@ -137,19 +146,33 @@ class PhoneSettingsActivity : PhoneScreen() {
         }
     }
 
-    private fun scan(list: LinearLayout, target: EditText) {
+    private fun kindText() = if (btKind == "ble") "Bluetooth LE" else "Classic Bluetooth"
+
+    /** Lists the paired adapters at once, then adds what a Bluetooth LE scan finds. Tapping one chooses it. */
+    private fun find(list: LinearLayout, target: EditText, kindLabel: android.widget.TextView) {
         if (!Connection.askPermissions(this, forScan = true)) return
         list.removeAllViews()
+        fun add(name: String, address: String, kind: String, extra: String) {
+            list.addView(ui.button("$name  ·  $address$extra") {
+                target.setText(address); btKind = kind; kindLabel.text = kindText()
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.dp(6) }
+            })
+        }
+        val paired = AdapterScan.paired()
+        if (paired.isNotEmpty()) list.addView(ui.overline("Paired with this phone"))
+        paired.forEach { add(it.name, it.address, it.kind, if (it.kind == "ble") "  ·  LE" else "") }
+        val heading = ui.overline("Bluetooth LE nearby")
         val msg = ui.caption("")
-        list.addView(msg)
+        list.addView(heading); list.addView(msg)
+        val seen = paired.map { it.address }.toHashSet()
         AdapterScan.start(
-            onFound = { name, address, rssi ->
-                list.addView(ui.button("$name  ·  $address  ·  $rssi dBm") { target.setText(address) }.apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = ui.dp(6) }
-                })
-            },
+            onFound = { name, address, rssi -> if (seen.add(address)) add(name, address, "ble", "  ·  $rssi dBm") },
             onMessage = { msg.text = it },
-            onDone = { if (list.childCount <= 1) msg.text = "No adapters found. Is it plugged in, with the ignition on?" else msg.text = "Tap your adapter. Names like OBDII, OBDBLE, V-LINK or IOS-Vlink are typical." },
+            onDone = {
+                msg.text = if (seen.size == paired.size && paired.isEmpty()) "No adapters found. Is it plugged in, with the ignition on?"
+                    else "Tap your adapter. Names like OBDII, OBDBLE, V-LINK or IOS-Vlink are typical."
+            },
         )
     }
 }

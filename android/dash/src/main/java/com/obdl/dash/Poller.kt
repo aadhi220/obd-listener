@@ -3,6 +3,7 @@ package com.obdl.dash
 import android.content.Context
 import com.obdl.obd.BleTransport
 import com.obdl.obd.Channels
+import com.obdl.obd.ClassicTransport
 import com.obdl.obd.Elm
 import com.obdl.obd.TcpTransport
 import com.obdl.obd.Transport
@@ -22,10 +23,13 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
 
     private fun open(): Transport {
         val s = Settings.get(ctx)
-        if (s.sourceKind == "ble" && s.bleMac.isBlank())
-            throw IllegalStateException("No OBD adapter chosen yet: tap the dot at the top right, then Scan")
-        return if (s.sourceKind == "ble") BleTransport(ctx, s.bleMac)
-        else { val (h, p) = s.tcp.split(":").let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: 35000) }; TcpTransport(h, p) }
+        if (s.sourceKind != "tcp" && s.bleMac.isBlank())
+            throw IllegalStateException("No OBD adapter chosen yet: open Settings and find your adapter")
+        return when (s.sourceKind) {
+            "ble" -> BleTransport(ctx, s.bleMac)
+            "bt" -> ClassicTransport(s.bleMac)
+            else -> { val (h, p) = s.tcp.split(":").let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: 35000) }; TcpTransport(h, p) }
+        }
     }
 
     override fun run() {

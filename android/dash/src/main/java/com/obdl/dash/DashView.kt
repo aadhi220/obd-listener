@@ -7,20 +7,45 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
+import android.view.VelocityTracker
 import android.view.View
+import android.widget.OverScroller
 import kotlin.math.abs
 import kotlin.math.min
 
 /**
  * Draws the current layout page inside the usable "safe area" (see [SafeArea]). Nothing is drawn outside it,
  * and a touch that starts outside it is ignored. Everything below works in safe-area coordinates.
+ * With [allowPortrait] (phones), an upright screen shows the layout reflowed for portrait ([Reflow]), fitted to
+ * the width and scrolled up and down.
  */
 @SuppressLint("ViewConstructor")
 class DashView(ctx: Context, private val onSettings: () -> Unit, private val onDtcTap: () -> Unit) : View(ctx) {
     var layout: Layout? = null
-        set(v) { field = v; page = 0; updateWanted(); invalidate() }
+        set(v) { field = v; portraitOf = null; page = 0; updateWanted(); invalidate() }
     var page = 0
-        set(v) { val n = layout?.pages?.size ?: 1; field = ((v % n) + n) % n; updateWanted(); invalidate() }
+        set(v) { val n = layout?.pages?.size ?: 1; field = ((v % n) + n) % n; scrollTop = 0f; updateWanted(); invalidate() }
+
+    /** Phones: show the portrait version of the layout while the screen is taller than wide. */
+    var allowPortrait = false
+        set(v) { field = v; scrollTop = 0f; invalidate() }
+    private var portraitOf: Pair<Layout, Layout>? = null
+
+    /** The layout as drawn: the portrait reflow on an upright phone, else the layout itself. */
+    private fun shown(): Layout? {
+        val l = layout ?: return null
+        if (!allowPortrait || height <= width) return l
+        portraitOf?.let { (src, out) -> if (src === l) return out }
+        return Reflow.portrait(l).also { portraitOf = l to it }
+    }
+
+    /** How far the page is scrolled, in screen pixels (portrait only). */
+    private var scrollTop = 0f
+    private var maxScroll = 0f
+    private val scroller = OverScroller(ctx)
+    private var velocity: VelocityTracker? = null
+    private var dragging = false
+    private var dragStartScroll = 0f
     var safe = SafeArea.HEAD_UNIT_DEFAULT
         set(v) { field = v.clamped(); invalidate() }
 
@@ -65,31 +90,49 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
     private fun safeY() = height * safe.top
     private fun safeW() = width * (1 - safe.left - safe.right)
     private fun safeH() = height * (1 - safe.top - safe.bottom)
-    private fun barH() = if (replay != null) 64 * resources.displayMetrics.density else 0f
+    private fun barH() = if (replay != null) (if (compactBar()) 116 else 64) * resources.displayMetrics.density else 0f
+    /** A screen too narrow for the one-row replay bar gets two rows: the timeline, then the buttons. */
+    private fun compactBar() = safeW() < 640 * resources.displayMetrics.density
     private fun contentH() = safeH() - barH()
 
     fun updateWanted() {
-        val l = layout ?: return
+        val l = shown() ?: return
         val m = HashMap<String, Double>()
         for (w in l.pages[page].widgets) for (id in w.channelsUsed()) m[id] = maxOf(m[id] ?: 0.0, w.rate)
         Store.wanted = m
     }
 
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        scrollTop = 0f; scroller.forceFinished(true)
+        updateWanted()  // the portrait reflow has the same channels, but recompute in case the layout changed
+    }
+
+    override fun computeScroll() {
+        if (scroller.computeScrollOffset()) { scrollTop = scroller.currY.toFloat().coerceIn(0f, maxScroll); postInvalidateOnAnimation() }
+    }
+
     override fun onDraw(c: Canvas) {
         lastVersion = Store.version
-        val l = layout ?: return
+        val l = shown() ?: return
         val sh = contentH()
         val sw = safeW()
-        scale = min(sw / l.w, sh / l.h); ox = (sw - l.w * scale) / 2
+        val upright = l !== layout
+        scale = if (upright) sw / l.w else min(sw / l.w, sh / l.h)
+        ox = (sw - l.w * scale) / 2
+        maxScroll = if (upright) maxOf(0f, l.h * scale - sh) else 0f
+        scrollTop = scrollTop.coerceIn(0f, maxScroll)
         c.save(); c.translate(safeX(), safeY()); c.clipRect(0f, 0f, sw, safeH())
         p.color = l.theme.bg; c.drawRect(0f, 0f, sw, safeH(), p)
         val now = Store.now()
-        c.save(); c.translate(ox, 0f); c.scale(scale, scale)
+        c.save(); c.clipRect(0f, 0f, sw, sh)
+        c.save(); c.translate(ox, -scrollTop); c.scale(scale, scale)
         for (w in l.pages[page].widgets) {
             c.save(); c.translate(w.x, w.y); c.clipRect(0f, 0f, w.w, w.h)
             try { Renderer.draw(c, w, l.theme, now) } catch (_: Exception) { }
             c.restore()
         }
+        c.restore()
         c.restore()
         drawOverlay(c, l, sh)
         replay?.let { drawReplayBar(c, l, it, sh, safeH()) }
@@ -108,16 +151,26 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
         val sw = safeW()
         p.color = th.panel; c.drawRect(0f, top, sw, bottom, p)
         p.color = th.line; c.drawRect(0f, top, sw, top + 1 * d, p)
-        val bh = bottom - top; val pad = 6 * d; val bw = 58 * d
+        val pad = 6 * d; val bw = 58 * d
+        val timeW = 118 * d
+        val compact = compactBar()
+        // one row: buttons | timeline | time | speed, exit. Two rows: timeline | time, then the buttons spread out.
+        val trackTop = top; val trackBottom = if (compact) top + 52 * d else bottom
+        val btnTop = if (compact) trackBottom else top
+        val count = if (r.data.marks.isNotEmpty()) 6 else 5
+        val cbw = if (compact) (sw - pad * (count + 1)) / count else bw
         var x = pad
-        fun slot(rect: RectF, w: Float = bw) { rect.set(x, top + pad, x + w, bottom - pad); x += w + pad }
+        fun slot(rect: RectF, w: Float = cbw) { rect.set(x, btnTop + pad, x + w, bottom - pad); x += w + pad }
         slot(rbPlay); slot(rbBack); slot(rbFwd)
         if (r.data.marks.isNotEmpty()) slot(rbMark) else rbMark.setEmpty()
-        val right = sw - pad
-        rbExit.set(right - bw, top + pad, right, bottom - pad)
-        rbSpeed.set(rbExit.left - pad - bw, top + pad, rbExit.left - pad, bottom - pad)
-        val timeW = 118 * d
-        rbTrack.set(x + 4 * d, top + pad, rbSpeed.left - pad - timeW, bottom - pad)
+        if (compact) { slot(rbSpeed); slot(rbExit); rbTrack.set(pad + 4 * d, trackTop + pad, sw - pad - timeW, trackBottom - pad) }
+        else {
+            val right = sw - pad
+            rbExit.set(right - bw, top + pad, right, bottom - pad)
+            rbSpeed.set(rbExit.left - pad - bw, top + pad, rbExit.left - pad, bottom - pad)
+            rbTrack.set(x + 4 * d, top + pad, rbSpeed.left - pad - timeW, bottom - pad)
+        }
+        val bh = trackBottom - trackTop
 
         fun button(rect: RectF, label: String, on: Boolean = false) {
             p.color = if (on) th.accent else Color.argb(255, 27, 34, 48)
@@ -162,10 +215,10 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
         // time: position / length, and the recording's clock time under it
         p.textAlign = Paint.Align.CENTER; p.color = th.ink; p.textSize = 15 * d
         val tx = tr.right + pad + timeW / 2
-        c.drawText("${fmt(pos)} / ${fmt(dur)}", tx, top + bh / 2 - 1 * d, p)
+        c.drawText("${fmt(pos)} / ${fmt(dur)}", tx, trackTop + bh / 2 - 1 * d, p)
         p.color = th.muted; p.textSize = 12 * d
         val clock = clockFmt.format(java.util.Date(((r.data.t0 + pos) * 1000).toLong()))
-        c.drawText(if (r.ended) "end · $clock" else clock, tx, top + bh / 2 + 15 * d, p)
+        c.drawText(if (r.ended) "end · $clock" else clock, tx, trackTop + bh / 2 + 15 * d, p)
     }
 
     private fun speedNext(s: Double) = when { s < 1 -> 1.0; s < 2 -> 2.0; s < 4 -> 4.0; s < 8 -> 8.0; else -> 0.5 }
@@ -183,8 +236,11 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
             MotionEvent.ACTION_DOWN -> {
                 if (!inBar) return false
                 val slop = 10 * resources.displayMetrics.density
-                downTarget = listOf(rbPlay, rbBack, rbFwd, rbMark, rbSpeed, rbExit).firstOrNull { !it.isEmpty && e.x in it.left..it.right }
-                if (downTarget == null && e.x >= rbTrack.left - slop && e.x <= rbTrack.right + slop) { scrub = trackPos(e.x); downTarget = rbTrack }
+                downTarget = listOf(rbPlay, rbBack, rbFwd, rbMark, rbSpeed, rbExit).firstOrNull {
+                    !it.isEmpty && e.x in it.left..it.right && e.y in (it.top - slop)..(it.bottom + slop)
+                }
+                if (downTarget == null && e.x >= rbTrack.left - slop && e.x <= rbTrack.right + slop &&
+                    e.y in (rbTrack.top - slop)..(rbTrack.bottom + slop)) { scrub = trackPos(e.x); downTarget = rbTrack }
                 invalidate(); return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -272,11 +328,33 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
 
     private fun touch(e: MotionEvent): Boolean {
         if (barTouch(e)) { removeCallbacks(longPress); return true }
+        if (maxScroll > 0f) {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) { velocity?.recycle(); velocity = VelocityTracker.obtain() }
+            velocity?.addMovement(e)
+        }
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; downT = System.currentTimeMillis(); postDelayed(longPress, 900) }
-            MotionEvent.ACTION_MOVE -> if (abs(e.x - downX) > 30 || abs(e.y - downY) > 30) removeCallbacks(longPress)
+            MotionEvent.ACTION_DOWN -> {
+                downX = e.x; downY = e.y; downT = System.currentTimeMillis(); postDelayed(longPress, 900)
+                dragging = false; dragStartScroll = scrollTop; scroller.forceFinished(true)
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (abs(e.x - downX) > 30 || abs(e.y - downY) > 30) removeCallbacks(longPress)
+                // an upright page taller than the screen scrolls with a vertical drag
+                if (!dragging && maxScroll > 0f && abs(e.y - downY) > 24 && abs(e.y - downY) > abs(e.x - downX)) dragging = true
+                if (dragging) { scrollTop = (dragStartScroll - (e.y - downY)).coerceIn(0f, maxScroll); invalidate() }
+            }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longPress)
+                if (dragging) {
+                    dragging = false
+                    velocity?.let { v ->
+                        v.computeCurrentVelocity(1000)
+                        scroller.fling(0, scrollTop.toInt(), 0, -v.yVelocity.toInt(), 0, 0, 0, maxScroll.toInt())
+                        postInvalidateOnAnimation()
+                    }
+                    velocity?.recycle(); velocity = null
+                    return true
+                }
                 val dx = e.x - downX
                 if (abs(dx) > safeW() * 0.12f && abs(dx) > abs(e.y - downY)) page += if (dx < 0) 1 else -1
                 else if (System.currentTimeMillis() - downT < 600) tap(e.x, e.y)
@@ -294,8 +372,8 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
             if (Recorder.mark("mark $n")) { flashText = "MARKED #$n"; flashUntil = System.currentTimeMillis() + 1500; invalidate() }
             return
         }
-        val l = layout ?: return
-        val lx = (x - ox) / scale; val ly = y / scale
+        val l = shown() ?: return
+        val lx = (x - ox) / scale; val ly = (y + scrollTop) / scale
         l.pages[page].widgets.firstOrNull { it.type == "dtc" && lx in it.x..(it.x + it.w) && ly in it.y..(it.y + it.h) }?.let { onDtcTap() }
     }
 }

@@ -7,9 +7,26 @@ import android.bluetooth.le.ScanResult
 import android.os.Handler
 import android.os.Looper
 
-/** An 8-second Bluetooth LE scan for OBD adapters. Results and messages arrive on the main thread. */
+/**
+ * Finding OBD adapters: the classic and LE devices already paired with this device, and an 8-second Bluetooth LE
+ * scan. Scan results and messages arrive on the main thread.
+ */
 object AdapterScan {
     const val SECONDS = 8
+
+    /** A device the user can pick. [kind] is the Settings source kind: "bt" (classic) or "ble". */
+    class Found(val name: String, val address: String, val kind: String)
+
+    /** Paired devices, OBD-looking names first. Classic and dual-mode devices use the classic serial link. */
+    @SuppressLint("MissingPermission")
+    fun paired(): List<Found> = try {
+        BluetoothAdapter.getDefaultAdapter()?.bondedDevices.orEmpty().map { d ->
+            Found(d.name ?: "(no name)", d.address, if (d.type == android.bluetooth.BluetoothDevice.DEVICE_TYPE_LE) "ble" else "bt")
+        }.sortedByDescending { looksLikeObd(it.name) }
+    } catch (_: SecurityException) { emptyList() }
+
+    /** Common names of ELM327 adapters and clones. */
+    fun looksLikeObd(name: String) = Regex("obd|elm|v-?link|vgate|icar|konnwei|veepeak|carista|obdlink|scan", RegexOption.IGNORE_CASE).containsMatchIn(name)
 
     @SuppressLint("MissingPermission")
     fun start(onFound: (name: String, address: String, rssi: Int) -> Unit, onMessage: (String) -> Unit, onDone: () -> Unit = {}) {

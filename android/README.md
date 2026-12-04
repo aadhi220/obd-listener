@@ -23,9 +23,11 @@ Settings and recordings on the unit are lost in that one-time reinstall.
    Or with adb over Wi-Fi: `adb connect <unit-ip>:5555` then `adb -s <unit-ip>:5555 install -r ObdDash.apk`.
 2. Open **OBD Dash**. Allow the location/Bluetooth permission. On Android 6-11 that is how BLE access works;
    the app never uses location.
-3. Choose your adapter: tap the status dot (top right) or long-press anywhere to open settings, then use **Scan**
-   (Location must be switched on for scanning on Oreo-era Android) and pick it (cheap ELM327 dongles often
-   show up as **OBDBLE**, **OBDII** or **V-LINK**). Until then the status says no adapter is chosen.
+3. Choose your adapter: tap the status dot (top right) or long-press anywhere to open settings, then use **Find**
+   and pick it. Find lists the adapters already paired with the unit, then scans for Bluetooth LE ones (Location
+   must be switched on for scanning on Oreo-era Android). Cheap ELM327 dongles often show up as **OBDBLE**,
+   **OBDII** or **V-LINK**. A classic Bluetooth adapter must be paired in Android's Bluetooth settings first (PIN
+   usually 1234 or 0000). Until then the status says no adapter is chosen.
 
 ## Updating
 
@@ -47,7 +49,8 @@ so.
 - **Swipe left/right** to change page.
 - **Status dot:** green = live, amber = connecting or waiting for ignition, red = error. Tap it for settings.
 - **Settings:**
-  - Data source: the Bluetooth adapter (with **Scan**), or a Wi-Fi adapter (`host:port`).
+  - Data source: a Bluetooth adapter, classic or LE (with **Find**, which remembers which kind you picked), or a
+    Wi-Fi adapter (`host:port`).
   - Layout picker, and **Sync layouts** from the PC dashboard (start `obddash` with `--host 0.0.0.0` and enter
     `http://<PC-IP>:8780`).
   - Safe area: which part of each edge (left, top, right, bottom) the app leaves alone.
@@ -107,13 +110,17 @@ drives from the head unit to a laptop with no server (see [docs/SYNC_DESIGN.md](
 - **Tiles**, two per row (four on a wide screen). A build can add its own tiles through `Extension`.
   - **Dashboard:** the same layouts as the head unit, full screen, with no dead strip. It defaults to the PC-size
     `drive` layout. Its dot opens the same settings panel as on the head unit.
+    - It turns with the phone. Held upright, each page is reflowed into one column (`Reflow.kt`): the page is cut
+      into bands and columns until only rows of widgets are left, and those rows are stacked in reading order,
+      wrapped and scaled to the width. A tall page scrolls with a vertical drag; a sideways swipe still changes
+      page. The replay bar takes two rows when upright.
   - **Trouble codes:** reads stored and pending codes as soon as it opens (connecting first if needed). If the car
     is still connecting, it asks again once the car answers. **Clear codes…** works only while the car answers,
     and always asks first.
   - **Drives:** the phone's own recordings and the drives collected from head units, newest first. Tap one to
     replay it on the dashboard with the timeline.
   - **Paired devices:** paired head units and laptops, Sync and Unpair, and pairing a new one (below).
-- **Settings** (the gear): adapter type, Bluetooth scan or Wi-Fi address, the car's numbers, drive recording,
+- **Settings** (the gear): adapter type, **Find** (paired classic or LE adapters, then an LE scan) or Wi-Fi address, a shortcut to Android's Bluetooth settings for pairing, the car's numbers, drive recording,
   dashboard layout and layout sync from the PC, the build's own sections (App updates on the GitHub build), and
   **Use this device as the head unit instead**. Changes are saved when you leave the screen.
 - **Back** returns to the screen before. In the dashboard, **Back / ✕** return to the home screen.
@@ -213,7 +220,7 @@ daily check, the update notice and the App updates panel.
 
 | File | Module | Role |
 |---|---|---|
-| `Transport.kt` | obd | BLE (FFF0/FFF1/FFF2 and other clone layouts, 20-byte writes) and TCP pipes |
+| `Transport.kt` | obd | BLE (FFF0/FFF1/FFF2 and other clone layouts, 20-byte writes), classic Bluetooth (SPP over RFCOMM, with fallbacks for clones) and TCP pipes |
 | `Elm.kt`, `ElmParse.kt` | obd | ELM327 init, protocol search, ISO-TP reassembly, multi-PID reads, DTCs |
 | `Channels.kt` | obd | channel registry, PID decoding, derived channels (same ids as `obddash`) |
 | `Vehicle.kt` | obd | the car's gear ratios, engine size and fuel |
@@ -225,7 +232,8 @@ daily check, the update notice and the App updates panel.
 | `DashView.kt` | dash | draws inside the safe area, ~15 fps redraw, swipe/tap handling |
 | `SafeArea.kt`, `SafeAreaEditor.kt` | dash | the four safe-area margins, and the full-screen editor for them |
 | `Connection.kt` | dash | the app's one adapter connection (owns the `Poller`), shared by every screen; Bluetooth permissions |
-| `AdapterScan.kt` | dash | 8-second Bluetooth LE scan for adapters |
+| `AdapterScan.kt` | dash | paired Bluetooth adapters (classic or LE) and an 8-second Bluetooth LE scan |
+| `Reflow.kt` | dash | turns a landscape layout into a scrolling portrait one for upright phones |
 | `MainActivity.kt` | dash | the dashboard: full screen, mode picker, settings panel and pairing QR fitted to the safe area |
 | `PhoneScreen.kt` | dash | base for the phone screens: light/dark, system-bar insets, top bar, live redraw |
 | `PhoneActivity.kt` | dash | phone home screen: connection card and tiles; hands `obdsync://pair` links to Paired devices |

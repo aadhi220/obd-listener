@@ -5,8 +5,8 @@ import android.os.Build
 
 /** Persistent settings (SharedPreferences). */
 class Settings(
-    var sourceKind: String,   // "ble" (Bluetooth OBD adapter) or "tcp" (Wi-Fi adapter)
-    var bleMac: String,
+    var sourceKind: String,   // "ble" (Bluetooth LE adapter), "bt" (classic Bluetooth adapter) or "tcp" (Wi-Fi adapter)
+    var bleMac: String,       // the Bluetooth adapter's address, LE or classic (the name predates classic support)
     var tcp: String,
     var layout: String,
     var dashUrl: String,      // PC dashboard to sync layouts from

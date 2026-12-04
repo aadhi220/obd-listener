@@ -53,7 +53,16 @@ object Connection {
     }
 
     /** Whether an adapter has been chosen yet (a Wi-Fi adapter always has an address). */
-    fun configured(ctx: Context): Boolean = Settings.get(ctx).let { it.sourceKind != "ble" || it.bleMac.isNotBlank() }
+    fun configured(ctx: Context): Boolean = Settings.get(ctx).let { it.sourceKind == "tcp" || it.bleMac.isNotBlank() }
+
+    /** The chosen adapter in a few words, e.g. "Classic Bluetooth adapter 00:1D:A5:68:98:8B". */
+    fun adapterText(ctx: Context): String = Settings.get(ctx).let { s ->
+        when (s.sourceKind) {
+            "ble" -> "Bluetooth LE adapter ${s.bleMac}"
+            "bt" -> "Classic Bluetooth adapter ${s.bleMac}"
+            else -> "Wi-Fi adapter ${s.tcp}"
+        }.trim()
+    }
 
     // ------------------------------------------------------------------ Bluetooth permissions
     fun blePermissions(): Array<String> =
@@ -69,7 +78,7 @@ object Connection {
      * was missing. A Wi-Fi adapter needs none, unless the user is about to scan for Bluetooth adapters.
      */
     fun askPermissions(act: Activity, forScan: Boolean = false): Boolean {
-        if (!forScan && Settings.get(act).sourceKind != "ble") return true
+        if (!forScan && Settings.get(act).sourceKind == "tcp") return true
         val missing = missingPermissions(act)
         if (missing.isEmpty()) return true
         if (Build.VERSION.SDK_INT >= 23) act.requestPermissions(missing.toTypedArray(), REQUEST)

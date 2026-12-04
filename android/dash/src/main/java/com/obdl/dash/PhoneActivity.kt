@@ -93,7 +93,6 @@ class PhoneActivity : PhoneScreen() {
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) })
 
             // the adapter connection
-            val adapter = if (s.sourceKind == "ble") "Bluetooth adapter" else "Wi-Fi adapter ${s.tcp}"
             val card = card(split(title("Your car"), badge(Connection.stateText(), Connection.tone())))
             if (Connection.on && Store.state == "live") {
                 val grid = row(*HOME_VALUES.map { stat(it) }.toTypedArray())
@@ -110,7 +109,7 @@ class PhoneActivity : PhoneScreen() {
                 }
                 Connection.on -> card.addView(button("Disconnect") { Connection.disconnect(); redrawNow() })
                 else -> {
-                    card.addView(caption(adapter + if (s.sourceKind == "ble") " ${s.bleMac}" else ""))
+                    card.addView(caption(Connection.adapterText(this@PhoneActivity)))
                     card.addView(space(8))
                     card.addView(button("Connect", Ui.Kind.PRIMARY) { connect() })
                 }

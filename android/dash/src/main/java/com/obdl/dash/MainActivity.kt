@@ -40,7 +40,7 @@ class MainActivity : Activity() {
         // head unit gets asked
         if (Settings.get(this).mode == "" && !looksLikeHeadUnit()) { val s = Settings.get(this); setMode(s, Settings.PHONE); s.save(this) }
         if (Settings.get(this).mode == Settings.PHONE && !phoneDash) { openPhoneMode(); return }
-        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        setOrientation()
         dash = DashView(this, ::openSettings) { Connection.request("dtc") }
         setContentView(dash)
         loadLayout()
@@ -67,6 +67,12 @@ class MainActivity : Activity() {
             // keep the link the phone's home screen made, if any
             else -> { ensurePermissions(); Connection.connect(this) }
         }
+    }
+
+    /** The head unit is always landscape; a phone's dashboard turns with the phone (portrait reflows the layout). */
+    private fun setOrientation() {
+        requestedOrientation = if (phoneDash) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_FULL_USER
+            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
     /** No phone radio and a landscape screen: most likely a car head unit. */
@@ -96,7 +102,7 @@ class MainActivity : Activity() {
         super.onNewIntent(i)
         if (!applyIntent(i)) return
         if (i.getBooleanExtra("phoneDash", false)) {
-            phoneDash = true; setIntent(i); loadLayout()
+            phoneDash = true; setIntent(i); setOrientation(); loadLayout()
             endReplay(); startPhoneDash(i.getStringExtra("open"), i.getStringExtra("file")); return
         }
         if (Settings.get(this).mode == Settings.PHONE) { Connection.disconnect(); openPhoneMode(); return }
@@ -144,6 +150,7 @@ class MainActivity : Activity() {
         Vehicle.load(this)  // the car's gear ratios and engine data for the derived channels
         Recorder.enabled = s.record
         dash.safe = if (phoneDash) SafeArea.NONE else s.safe  // a phone screen has no dead edges
+        dash.allowPortrait = phoneDash
         // phones start on the full-screen PC-size layout instead of the head unit's short one
         val names = LayoutStore.names(this)
         var name = if (phoneDash && s.layout.endsWith("-headunit") && s.layout.removeSuffix("-headunit") in names)
@@ -329,10 +336,13 @@ class MainActivity : Activity() {
             val rBle = RadioButton(this).apply { text = "Bluetooth OBD adapter"; textSize = 15f; setTextColor(kit.c.ink); buttonTintList = android.content.res.ColorStateList.valueOf(kit.c.accent); id = View.generateViewId() }
             val rTcp = RadioButton(this).apply { text = "Wi-Fi adapter"; textSize = 15f; setTextColor(kit.c.ink); buttonTintList = android.content.res.ColorStateList.valueOf(kit.c.accent); id = View.generateViewId() }
             kinds.addView(rBle); kinds.addView(rTcp)
-            kinds.check(if (s.sourceKind == "ble") rBle.id else rTcp.id)
+            kinds.check(if (s.sourceKind == "tcp") rTcp.id else rBle.id)
             col.addView(kinds)
-            val mac = kit.input(s.bleMac, hint = "Tap Scan to find your adapter"); val found = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-            col.addView(label("Bluetooth adapter address")); col.addView(row(mac, btn("Scan") { scan(found, mac) })); col.addView(found)
+            btKind = if (s.sourceKind == "ble") "ble" else "bt"
+            val mac = kit.input(s.bleMac, hint = "Tap Find to choose your adapter"); val found = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            val kindLabel = label(kindText())
+            col.addView(label("Bluetooth adapter address")); col.addView(row(mac, btn("Find") { scan(found, mac, kindLabel) })); col.addView(kindLabel); col.addView(found)
+            col.addView(label("A classic Bluetooth adapter must be paired with this unit first, in Android's Bluetooth settings (PIN usually 1234 or 0000)."))
             val tcp = edit(s.tcp)
             col.addView(label("Wi-Fi adapter (host:port)")); col.addView(tcp)
             val names = LayoutStore.names(this)
@@ -403,7 +413,7 @@ class MainActivity : Activity() {
             if (phoneDash) col.addView(btn("Back to the phone screen") { d.dismiss(); finish() }) else syncSection(col, d)
             col.addView(row(
                 btn("Apply", Ui.Kind.PRIMARY) {
-                    s.sourceKind = if (kinds.checkedRadioButtonId == rBle.id) "ble" else "tcp"
+                    s.sourceKind = if (kinds.checkedRadioButtonId == rBle.id) btKind else "tcp"
                     s.bleMac = mac.text.toString().trim(); s.tcp = tcp.text.toString().trim()
                     s.layout = spin.selectedItem?.toString() ?: s.layout; s.dashUrl = url.text.toString().trim()
                     s.safe = Settings.get(this).safe  // saved by the safe-area editor; keep it
@@ -556,10 +566,19 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun scan(list: LinearLayout, target: EditText) {
+    /** The kind of Bluetooth adapter picked in settings: "bt" (classic) or "ble". */
+    private var btKind = "bt"
+    private fun kindText() = if (btKind == "ble") "Bluetooth LE adapter" else "Classic Bluetooth adapter"
+
+    /** Paired adapters first, then a Bluetooth LE scan. Tapping one fills in its address and kind. */
+    private fun scan(list: LinearLayout, target: EditText, kindLabel: TextView) {
         list.removeAllViews()
+        fun pick(address: String, kind: String) { target.setText(address); btKind = kind; kindLabel.text = kindText() }
+        val paired = AdapterScan.paired()
+        paired.forEach { f -> list.addView(btn("${f.name}  ${f.address}  ·  paired${if (f.kind == "ble") ", LE" else ""}") { pick(f.address, f.kind) }) }
+        val seen = paired.map { it.address }.toHashSet()
         AdapterScan.start(
-            onFound = { name, address, rssi -> list.addView(btn("$name  $address  $rssi dBm") { target.setText(address) }) },
+            onFound = { name, address, rssi -> if (seen.add(address)) list.addView(btn("$name  $address  $rssi dBm  ·  LE") { pick(address, "ble") }) },
             onMessage = { list.addView(label(it)) },
         )
     }
