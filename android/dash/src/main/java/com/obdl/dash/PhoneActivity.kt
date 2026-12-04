@@ -21,7 +21,11 @@ class PhoneActivity : PhoneScreen() {
         // pairing links used to open this screen; hand any that still arrive to the devices screen
         forwardLink(intent)
         Extensions.started(this) { redraw() }
+        autoConnectPending = true
     }
+
+    /** Set when the app opens: the first resume connects if Settings say so. Leaving and coming back doesn't. */
+    private var autoConnectPending = false
 
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); setIntent(i); forwardLink(i) }
 
@@ -40,6 +44,13 @@ class PhoneActivity : PhoneScreen() {
         Store.wanted = HOME_VALUES.associateWith { 1.0 }
         super.onResume()
         Extensions.resumed(this)
+        if (autoConnectPending) {
+            autoConnectPending = false
+            val s = Settings.get(this)
+            // never ask for permissions on its own: only connect when nothing is missing
+            if (s.mode == Settings.PHONE && s.autoConnect && Connection.configured(this) && !Connection.on &&
+                (s.sourceKind == "tcp" || Connection.missingPermissions(this).isEmpty())) { Connection.connect(this); redrawNow() }
+        }
         if (Settings.get(this).mode == Settings.PHONE && Pairing.peers(this, Pairing.LISTENERS).isNotEmpty())
             Thread { PhoneSync.syncAll(applicationContext, null) { redraw() } }.apply { isDaemon = true }.start()
     }
@@ -103,9 +114,9 @@ class PhoneActivity : PhoneScreen() {
             card.addView(space(12))
             when {
                 !Connection.configured(this@PhoneActivity) -> {
-                    card.addView(muted("Plug the OBD adapter into the car, switch the ignition on, then choose the adapter."))
+                    card.addView(muted("No adapter chosen yet. Setup finds it and checks that it and the car answer."))
                     card.addView(space(10))
-                    card.addView(button("Choose adapter", Ui.Kind.PRIMARY) { open(PhoneSettingsActivity::class.java) })
+                    card.addView(button("Set up adapter", Ui.Kind.PRIMARY) { open(SetupActivity::class.java) })
                 }
                 Connection.on -> card.addView(button("Disconnect") { Connection.disconnect(); redrawNow() })
                 else -> {

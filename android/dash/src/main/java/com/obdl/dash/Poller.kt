@@ -33,9 +33,10 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
     }
 
     override fun run() {
+        var failures = 0
         while (!stopFlag) {
             try {
-                Store.state = "connecting"; Store.detail = ""
+                Store.state = "connecting"; Store.detail = if (failures > 0) "attempt ${failures + 1}" else ""
                 val t = open(); transport = t
                 Store.source = t.name
                 val elm = Elm(t)
@@ -51,13 +52,17 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
                 }
                 val sup = elm.supported01()
                 Store.state = "live"; Store.detail = elm.protocolName
+                failures = 0
                 Recorder.start(ctx)  // one recording per ignition cycle (resumes the same file after a short dropout)
                 poll(elm, sup)
             } catch (e: Exception) {
                 if (stopFlag) break  // shut down on purpose (settings, replay): leave the status to whoever is next
-                Store.state = "error"; Store.detail = (e.message ?: e.toString()).take(100)
+                // reconnect by itself, waiting longer each time (3, 6, 12, 24, then every 30 s) to spare the battery
+                failures++
+                val wait = minOf(3000L shl minOf(failures - 1, 4), 30_000L)
+                Store.state = "error"; Store.detail = Connection.plain(e.message ?: e.toString()).take(100) + " · retrying in ${wait / 1000} s"
                 Recorder.pause()
-                try { sleep(3000) } catch (_: InterruptedException) { }
+                try { sleep(wait) } catch (_: InterruptedException) { }
             } finally {
                 Recorder.pause()  // kept open briefly: if the car answers again soon, the drive continues in the same file
                 transport?.close(); transport = null

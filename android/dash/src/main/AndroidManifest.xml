@@ -32,6 +32,8 @@
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|density|uiMode" />
         <activity android:name=".DrivesActivity" android:exported="false" android:theme="@style/Theme.Obd.Phone"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|density|uiMode" />
+        <activity android:name=".SetupActivity" android:exported="false" android:theme="@style/Theme.Obd.Phone"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|density|uiMode" />
         <activity android:name=".DevicesActivity" android:exported="false" android:theme="@style/Theme.Obd.Phone"
             android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden|screenLayout|density|uiMode" />
     </application>

@@ -15,6 +15,7 @@ class Settings(
     var mode: String,         // "headunit", "phone", or "" before the first-launch choice
     val deviceId: String,     // random 128-bit id (hex), made on first launch, used by sync
     var deviceName: String,
+    var autoConnect: Boolean, // phone: connect to the adapter when the app opens (head units always connect)
 ) {
     fun save(ctx: Context) {
         ctx.getSharedPreferences("obddash", Context.MODE_PRIVATE).edit()
@@ -22,7 +23,7 @@ class Settings(
             .putString("layout", layout).putString("dashUrl", dashUrl).putFloat("safeLeft", safe.left).putFloat("safeTop", safe.top)
             .putFloat("safeRight", safe.right).putFloat("safeBottom", safe.bottom)
             .putBoolean("record", record).putString("mode", mode).putString("deviceId", deviceId)
-            .putString("deviceName", deviceName).apply()
+            .putString("deviceName", deviceName).putBoolean("autoConnect", autoConnect).apply()
     }
 
     companion object {
@@ -44,7 +45,7 @@ class Settings(
                 p.getString("dashUrl", "http://192.168.1.100:8780")!!, SafeArea(p.getFloat("safeLeft", 0f), p.getFloat("safeTop", 0f),
                     p.getFloat("safeRight", 0f), p.getFloat("safeBottom", SafeArea.HEAD_UNIT_DEFAULT.bottom)).clamped(),
                 p.getBoolean("record", true), mode, id,
-                p.getString("deviceName", null) ?: defaultName(mode))
+                p.getString("deviceName", null) ?: defaultName(mode), p.getBoolean("autoConnect", false))
         }
 
         fun defaultName(mode: String) = if (mode == PHONE) (Build.MODEL ?: "Phone") else "Car head unit"

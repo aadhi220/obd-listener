@@ -169,7 +169,9 @@ class MainActivity : Activity() {
 
     /** On a phone the connection belongs to the phone screens, which stay open behind the dashboard. */
     override fun onDestroy() {
-        if (!phoneDash) { Connection.disconnect(); Recorder.stop() }
+        // only a head unit that actually started owns the connection; a launch that just hands over to the phone
+        // screens must not cut the link they open
+        if (started && !phoneDash) { Connection.disconnect(); Recorder.stop() }
         player?.shutdown(); sync?.shutdown(); ui.removeCallbacksAndMessages(null); super.onDestroy()
     }
 

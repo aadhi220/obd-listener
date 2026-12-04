@@ -74,10 +74,13 @@ abstract class PhoneScreen : Activity() {
         if (!redrawQueued) { redrawQueued = true; main.postDelayed({ redrawQueued = false; if (!isFinishing) redrawNow() }, 150) }
     }
 
+    /** The top bar's back arrow; a screen with steps of its own goes back one step instead. */
+    protected open fun onBackArrow() = finish()
+
     /** Screen title with a back arrow, and optional actions on the right. */
     protected fun topBar(title: String, back: Boolean = true, vararg actions: View) = with(ui) {
         val bar = LinearLayout(this@PhoneScreen).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        if (back) bar.addView(iconButton(R.drawable.ic_back, "Back") { finish() })
+        if (back) bar.addView(iconButton(R.drawable.ic_back, "Back") { onBackArrow() })
         val t = if (back) title(title).apply { setPadding(dp(4), 0, 0, 0) } else display(title)
         bar.addView(t, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         actions.forEach { bar.addView(it) }

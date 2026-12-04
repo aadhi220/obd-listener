@@ -103,7 +103,17 @@ drives from the head unit to a laptop with no server (see [docs/SYNC_DESIGN.md](
 
 - **Your car:** the adapter connection, with **Connect** / **Disconnect**. While connected it shows speed, engine
   rpm, coolant and battery voltage, the protocol, values per second, and whether the drive is being recorded.
-  Before an adapter is chosen it offers **Choose adapter**.
+  Before an adapter is chosen it offers **Set up adapter**.
+  - **Set up adapter** is a short guide: Bluetooth or Wi-Fi; then the adapter from a list (adapters paired with the
+    phone, OBD-looking names first, then a Bluetooth LE scan) or the Wi-Fi address; then the **adapter check**.
+  - The **adapter check** tests, step by step: the link, the adapter's ELM327 answer (and warns about "v2.1"
+    clones), the car's answer and protocol, how many live values the car offers, and how fast the adapter answers
+    (10 timed requests). It ends in one plain sentence. **Use this adapter** saves it and connects. The app's own
+    connection pauses during the check; leaving setup without choosing reconnects the previous adapter.
+  - **If the link drops**, the app reconnects by itself, waiting 3, 6, 12, 24 and then 30 s between tries, and the
+    card says why in plain words ("The link to the adapter dropped · retrying in 6 s").
+  - **Connect when the app opens** (Settings, on after setup) connects once each time the app is opened, without
+    asking for permissions on its own.
   - One connection serves every screen: the home screen, the dashboard and Trouble codes share it.
   - Leaving the app from the home screen disconnects. Replaying a drive also disconnects.
   - The adapter takes one connection, so the phone can't use it while the head unit is connected.
@@ -120,7 +130,7 @@ drives from the head unit to a laptop with no server (see [docs/SYNC_DESIGN.md](
   - **Drives:** the phone's own recordings and the drives collected from head units, newest first. Tap one to
     replay it on the dashboard with the timeline.
   - **Paired devices:** paired head units and laptops, Sync and Unpair, and pairing a new one (below).
-- **Settings** (the gear): adapter type, **Find** (paired classic or LE adapters, then an LE scan) or Wi-Fi address, a shortcut to Android's Bluetooth settings for pairing, the car's numbers, drive recording,
+- **Settings** (the gear): **Set up adapter** (the guide above), **Connect when the app opens**, and by hand: adapter type, **Find** (paired classic or LE adapters, then an LE scan) or Wi-Fi address, a shortcut to Android's Bluetooth settings for pairing, the car's numbers, drive recording,
   dashboard layout and layout sync from the PC, the build's own sections (App updates on the GitHub build), and
   **Use this device as the head unit instead**. Changes are saved when you leave the screen.
 - **Back** returns to the screen before. In the dashboard, **Back / ✕** return to the home screen.
@@ -240,6 +250,8 @@ daily check, the update notice and the App updates panel.
 | `CodesActivity.kt` | dash | phone Trouble codes screen |
 | `DrivesActivity.kt` | dash | phone Drives list, opens a replay |
 | `DevicesActivity.kt` | dash | phone Paired devices: sync status, pairing links, paste fallback |
+| `SetupActivity.kt` | dash | phone adapter setup guide: type, list or address, adapter check, use |
+| `AdapterCheck.kt` | dash | the step-by-step adapter check on its own link |
 | `PhoneSettingsActivity.kt` | dash | phone Settings |
 | `Sync.kt` | dash | sync listener: signed-request check, replay window, drive index with sha256 cache, mDNS |
 | `PhoneSync.kt` | dash | phone side: discovery (last IP, mDNS, subnet probe), signed client, resumable verified drive pull |

@@ -22,7 +22,8 @@ class PhoneSettingsActivity : PhoneScreen() {
 
     /** The editable fields of the current render. */
     private class Form(val kinds: RadioGroup, val bleId: Int, val mac: EditText, val tcp: EditText, val gears: EditText,
-                       val disp: EditText, val fuel: Spinner, val record: CheckBox, val layout: Spinner, val url: EditText)
+                       val disp: EditText, val fuel: Spinner, val record: CheckBox, val layout: Spinner, val url: EditText,
+                       val auto: CheckBox)
 
     override fun onPause() { save(); super.onPause() }
 
@@ -33,6 +34,7 @@ class PhoneSettingsActivity : PhoneScreen() {
         s.sourceKind = if (f.kinds.checkedRadioButtonId == f.bleId) btKind else "tcp"
         s.bleMac = f.mac.text.toString().trim(); s.tcp = f.tcp.text.toString().trim()
         s.record = f.record.isChecked
+        s.autoConnect = f.auto.isChecked
         s.layout = f.layout.selectedItem?.toString() ?: s.layout
         s.dashUrl = f.url.text.toString().trim()
         s.save(this)
@@ -73,8 +75,18 @@ class PhoneSettingsActivity : PhoneScreen() {
             fun showKind() { bleBox.visibility = if (kinds.checkedRadioButtonId == rBle.id) View.VISIBLE else View.GONE; tcpBox.visibility = if (bleBox.visibility == View.VISIBLE) View.GONE else View.VISIBLE }
             kinds.setOnCheckedChangeListener { _, _ -> showKind() }
             showKind()
-            col.addView(card(title("OBD adapter"), muted("Most cheap ELM327 adapters are Bluetooth. Plug it in and switch the ignition on before scanning."),
-                space(6), kinds, space(6), bleBox, tcpBox))
+            val auto = CheckBox(this@PhoneSettingsActivity).apply {
+                text = "Connect when the app opens"; textSize = 15f; setTextColor(c.ink); isChecked = s.autoConnect
+                buttonTintList = ColorStateList.valueOf(c.accent)
+            }
+            col.addView(card(title("OBD adapter"),
+                muted(Connection.adapterText(this@PhoneSettingsActivity) + if (Connection.configured(this@PhoneSettingsActivity)) "" else " (none chosen yet)"),
+                space(10),
+                row(button("Set up adapter", Ui.Kind.PRIMARY) { save(); form = null; startActivity(Intent(this@PhoneSettingsActivity, SetupActivity::class.java)) }),
+                space(4), auto,
+                caption("If the link drops, the app reconnects by itself, waiting a little longer each time."),
+                space(10), overline("Or enter it by hand"),
+                kinds, space(6), bleBox, tcpBox))
 
             // car
             val car = Vehicle.load(this@PhoneSettingsActivity)
@@ -120,7 +132,7 @@ class PhoneSettingsActivity : PhoneScreen() {
                     }.start()
                 }), syncMsg))
 
-            form = Form(kinds, rBle.id, mac, tcp, gears, disp, fuel, record, layout, url)
+            form = Form(kinds, rBle.id, mac, tcp, gears, disp, fuel, record, layout, url, auto)
 
             // sections from the build's extensions (the GitHub build's App updates): kept across re-renders,
             // so a download in progress keeps its panel

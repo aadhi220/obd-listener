@@ -52,6 +52,16 @@ object Connection {
         else -> Ui.Tone.WARN
     }
 
+    /** The usual link errors in plain words; anything else as the system says it. */
+    fun plain(m: String): String = when {
+        m.contains("ECONNREFUSED") -> "Nothing answers at that address"
+        m.contains("ENETUNREACH") || m.contains("EHOSTUNREACH") -> "The phone can't reach that network"
+        m.contains("Broken pipe", true) || m.contains("Connection reset", true) || m.contains("connection lost", true) ||
+            m.contains("BLE disconnected") -> "The link to the adapter dropped"
+        m.contains("timeout", true) || m.contains("timed out", true) || m.contains("ETIMEDOUT") -> "No answer in time"
+        else -> m.take(120)
+    }
+
     /** Whether an adapter has been chosen yet (a Wi-Fi adapter always has an address). */
     fun configured(ctx: Context): Boolean = Settings.get(ctx).let { it.sourceKind == "tcp" || it.bleMac.isNotBlank() }
 
