@@ -25,6 +25,12 @@ class CodesActivity : PhoneScreen() {
         if (Connection.on) read()
     }
 
+    /** Back from setup (which connects): read the codes without another tap. */
+    override fun onResume() {
+        super.onResume()
+        if (Connection.on && Store.dtc == null && !asking) { read(); redrawNow() }
+    }
+
     private fun read() {
         Store.dtc = null; Store.dtcError = null
         asking = true; askedAt = System.currentTimeMillis()
@@ -39,22 +45,40 @@ class CodesActivity : PhoneScreen() {
 
     override fun onRequestPermissionsResult(code: Int, perms: Array<out String>, res: IntArray) {
         super.onRequestPermissionsResult(code, perms, res)
-        if (code == Connection.REQUEST && Connection.missingPermissions(this).isEmpty()) { Connection.reconnect(this); read() }
+        Connection.permissionResult(this, code, res)
+        permDenied = Connection.missingPermissions(this).isNotEmpty()
+        if (code == Connection.REQUEST && !permDenied) { Connection.reconnect(this); read() }
         redrawNow()
     }
 
-    private fun key() = "${Connection.on}|${Store.state == "live"}|${System.identityHashCode(Store.dtc)}|${Store.dtcError}|$asking"
+    /** The last permission dialog was answered with no. */
+    private var permDenied = false
+
+    /** The last failure's reason, kept while the poller is between tries (it then shows only "Try N"). */
+    private var lastError = ""
+
+    /** The link is up but keeps failing to reach the adapter (the poller retries by itself). A retry after a
+     *  failure ("connecting", detail "Try N") still counts, so the card doesn't flicker between tries. */
+    private fun unreachable(): Boolean {
+        if (!Connection.on) return false
+        if (Store.state == "error") { lastError = Store.detail; return true }
+        return Store.state == "connecting" && Store.detail.startsWith("Try ") && lastError.isNotEmpty()
+    }
+
+    private fun key() = "${Connection.on}|${Store.state == "live"}|${unreachable()}|${System.identityHashCode(Store.dtc)}|${Store.dtcError}|$asking"
 
     override fun onTick() {
-        // a request made while still connecting fails with "car not connected": ask again once live
+        // a request made while still connecting fails with "The car isn't connected": ask again once live
         if (asking && !askedLive && Store.state == "live") { askedLive = true; Store.dtcError = null; Connection.request("dtc") }
         if (asking && (Store.dtc != null || (Store.dtcError != null && askedLive))) asking = false
+        // the link can't reach the adapter: stop waiting for an answer that can't come; render says what is wrong
+        if (asking && unreachable()) asking = false
         if (key() != shownKey) redrawNow() else statusView?.text = statusText()
     }
 
     private fun statusText(): String {
         val wait = if (System.currentTimeMillis() - askedAt > 20000) "\nThe car isn't answering yet: is the ignition on and the adapter in range?" else ""
-        return "Asking the car…  (${Connection.stateText()}${if (Store.detail.isNotEmpty()) " · " + Store.detail.take(60) else ""})$wait"
+        return "Asking the car…" + (if (Store.state != "live") " (${Connection.stateText()})" else "") + wait
     }
 
     override fun render() {
@@ -62,8 +86,13 @@ class CodesActivity : PhoneScreen() {
         topBar("Trouble codes")
         with(ui) {
             if (!Connection.configured(this@CodesActivity)) {
-                col.addView(card(muted("Choose your OBD adapter in Settings first."), space(10),
-                    button("Open settings", Ui.Kind.PRIMARY) { startActivity(android.content.Intent(this@CodesActivity, PhoneSettingsActivity::class.java)) }))
+                col.addView(card(muted("No adapter set up yet. Setup finds it and checks that it and the car answer. It takes about a minute."), space(10),
+                    button("Set up adapter", Ui.Kind.PRIMARY) { startActivity(android.content.Intent(this@CodesActivity, SetupActivity::class.java)) }))
+                return
+            }
+            if (!Connection.on && Settings.get(this@CodesActivity).sourceKind != "tcp" &&
+                Connection.missingPermissions(this@CodesActivity).isNotEmpty() && (permDenied || Connection.permissionBlocked(this@CodesActivity))) {
+                col.addView(permissionCard(permDenied) { connectAndRead() })
                 return
             }
             if (!Connection.on) {
@@ -71,11 +100,32 @@ class CodesActivity : PhoneScreen() {
                     button("Connect and read", Ui.Kind.PRIMARY) { connectAndRead() }))
                 return
             }
+            if (unreachable()) {
+                col.addView(card(title("Can't reach the adapter"),
+                    muted(Connection.sentence(lastError.substringBefore(" Trying again").ifBlank { "The adapter doesn't answer" }) +
+                        " The app keeps trying by itself."),
+                    space(10),
+                    row(
+                        button("Check adapter", Ui.Kind.PRIMARY) {
+                            startActivity(android.content.Intent(this@CodesActivity, SetupActivity::class.java).putExtra("check", true))
+                        },
+                        button("Try again") {
+                            // reset the old state first, so the next tick doesn't see the last error and stop at once
+                            Store.state = "starting"; Store.detail = ""; lastError = ""
+                            Connection.reconnect(this@CodesActivity); read(); redrawNow()
+                        },
+                    )))
+                Store.dtc?.let { report(it) }
+                return
+            }
             val dtc = Store.dtc
             val err = Store.dtcError?.takeIf { askedLive || !asking }
             when {
                 dtc != null -> report(dtc)
-                err != null -> col.addView(card(title("Couldn't read codes"), muted(err + if (Store.state != "live") "\nState: ${Connection.stateText()} ${Store.detail}" else "")))
+                err != null -> col.addView(card(title("Couldn't read codes"), muted(
+                    // (a link that can't reach the adapter is handled above: it is not an ignition problem)
+                    if (Store.state != "live") "The car isn't connected yet. Switch the ignition on, then tap Read codes."
+                    else Connection.sentence(Connection.plain(err)) + " Tap Read codes to try again.")))
                 asking -> col.addView(card(muted(statusText()).also { statusView = it }))
                 else -> col.addView(card(muted("Tap Read codes to ask the car.")))
             }
@@ -84,6 +134,7 @@ class CodesActivity : PhoneScreen() {
                 // clearing needs the car answering, or the request is lost
                 button("Clear codes…", Ui.Kind.DANGER) { confirmClear() }.apply { isEnabled = Store.state == "live" && !asking },
             ))
+            if (!asking && Store.state != "live") col.addView(caption("Clearing needs the car connected with the ignition on.").apply { setPadding(dp(4), dp(6), dp(4), 0) })
         }
     }
 

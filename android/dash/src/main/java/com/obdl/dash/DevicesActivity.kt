@@ -12,7 +12,7 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Paired head units and laptops: sync status, Sync and Unpair, and pairing a new one. obdsync://pair links
+ * Paired head units and PCs: sync status, Sync and Unpair, and pairing a new one. obdsync://pair links
  * from the camera arrive at the home screen, which hands them here.
  */
 class DevicesActivity : PhoneScreen() {
@@ -26,33 +26,33 @@ class DevicesActivity : PhoneScreen() {
     }
 
     override fun render() {
-        topBar("Paired devices")
+        topBar("Head unit & PC")
         with(ui) {
             val peers = Pairing.peers(this@DevicesActivity, Pairing.LISTENERS)
             val (n, bytes) = PhoneSync.held(this@DevicesActivity)
-            val conf = PhoneSync.confirmed(this@DevicesActivity).length()
             val dev = card(split(title("Devices"), badge("$n drives here", Ui.Tone.NEUTRAL)))
-            if (peers.isEmpty()) dev.addView(muted("None yet. Pair the head unit first, then your laptop."))
+            if (peers.isEmpty()) dev.addView(muted("None yet. Only needed if you also use a car head unit, or want your drives on your PC. The phone works on its own."))
             val date = SimpleDateFormat("d MMM yyyy", Locale.US)
             peers.forEachIndexed { i, p ->
                 if (i > 0) dev.addView(divider()) else dev.addView(space(8))
-                val kind = when (PhoneSync.role(p.id)) { "laptop" -> "Laptop"; "headunit" -> "Head unit"; else -> "Device" }
+                val kind = when (PhoneSync.role(p.id)) { "laptop" -> "PC"; "headunit" -> "Head unit"; else -> "Device" }
                 val info = column().apply {
                     addView(body(p.name).apply { typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL) })
-                    addView(caption("$kind · paired ${date.format(Date(p.pairedAt))}" + (if (p.lastIp.isNotEmpty()) " · last at ${p.lastIp}" else "")))
+                    addView(caption("$kind · paired ${date.format(Date(p.pairedAt))}"))
                     PhoneSync.status[p.id]?.let { st ->
                         val tone = when (st.state) { "done" -> Ui.Tone.OK; "error", "not found" -> Ui.Tone.BAD; else -> Ui.Tone.WARN }
-                        val prog = if (st.state == "syncing" && st.total > 0) " ${st.done}/${st.total}" else ""
                         addView(space(6))
-                        addView(badge("${st.state}$prog", tone), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
+                        addView(badge(stateWord(st), tone), LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT))
                         if (st.detail.isNotEmpty()) addView(caption(st.detail))
                     }
                 }
                 dev.addView(split(info, button("Sync") { startSync(p.id) }.apply { isEnabled = !PhoneSync.running },
                     button("Unpair", Ui.Kind.GHOST) { confirmUnpair(p) }))
             }
-            dev.addView(space(10))
-            dev.addView(caption("%.1f MB on this phone · $conf confirmed on a laptop. To send drives to your PC, open Phone sync in the PC dashboard and pair this phone.".format(bytes / 1048576.0)))
+            val notes = listOfNotNull(
+                if (n > 0) "%.1f MB of drives on this phone.".format(bytes / 1048576.0) else null,
+                if (peers.none { PhoneSync.role(it.id) == "laptop" }) "To get drives onto your PC, open Phone sync in the PC dashboard and tap Pair a phone." else null)
+            if (notes.isNotEmpty()) { dev.addView(space(10)); dev.addView(caption(notes.joinToString(" "))) }
             if (PhoneSync.running) { dev.addView(space(8)); dev.addView(button("Stop syncing", Ui.Kind.DANGER) { PhoneSync.cancel = true }) }
             col.addView(dev)
 
@@ -63,6 +63,17 @@ class DevicesActivity : PhoneScreen() {
             pair.addView(button("Paste pairing link") { pasteLink() })
             col.addView(pair)
         }
+    }
+
+    /** The sync state as a short word for the badge. */
+    private fun stateWord(st: PhoneSync.Status): String = when (st.state) {
+        "done" -> "Synced"
+        "looking" -> "Looking…"
+        "not found" -> "Not found"
+        "stopped" -> "Stopped"
+        "error" -> "Sync failed"
+        "syncing" -> if (st.total > 0) "Syncing ${st.done} of ${st.total}" else "Syncing…"
+        else -> st.state.replaceFirstChar { it.uppercase() }
     }
 
     private fun pasteLink() {

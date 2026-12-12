@@ -18,6 +18,6 @@ object UpdaterExtension : Extension {
     override fun started(act: Activity, changed: () -> Unit) = Updater.quietCheck(act, changed)
     override fun resumed(act: Activity) = Updater.resumed(act)
     override fun extras(ctx: Context, e: Bundle) { e.getString("updateas")?.let { Updater.setPretend(ctx, it) } }  // debug builds only
-    override fun notice() = if (Updater.hint) "Update available: see App updates below" else null
+    override fun notice() = if (Updater.hint) "Update available. Tap here, or the gear at the top, then App updates." else null
     override fun section(act: Activity, kit: Ui) = Updater.panel(act, kit)
 }

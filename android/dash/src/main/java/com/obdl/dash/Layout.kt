@@ -72,6 +72,72 @@ object LayoutStore {
 
     private fun dir(ctx: Context) = File(ctx.filesDir, "layouts").apply { mkdirs() }
 
+    /** Plain names for the bundled layouts. A layout synced from the PC keeps its own name. */
+    private val LABELS = linkedMapOf(
+        "drive" to "Everyday driving", "economy" to "Fuel economy", "charging" to "Charging system",
+        "overheating" to "Overheating", "rough-idle" to "Rough idle", "hesitation" to "Hesitation",
+        "mixture" to "Mixture (air and fuel)", "o2-test" to "O2 sensor test", "throttle" to "Throttle")
+
+    /** What the layout list shows for [name], e.g. "Everyday driving" for "drive". */
+    fun label(name: String): String {
+        val head = name.endsWith("-headunit")
+        val base = LABELS[name.removeSuffix("-headunit")] ?: return name
+        return if (head) "$base (head unit)" else base
+    }
+
+    /**
+     * The layouts a phone offers: a "-headunit" layout is left out when its plain twin exists (the phone shows the
+     * twin anyway). The everyday layout comes first, then the bundled ones in a fixed order, then synced ones.
+     */
+    fun phoneNames(all: List<String>): List<String> {
+        val shown = all.filter { !(it.endsWith("-headunit") && it.removeSuffix("-headunit") in all) }
+        val order = LABELS.keys.toList()
+        return shown.sortedWith(compareBy({ order.indexOf(it).let { i -> if (i < 0) order.size else i } }, { it }))
+    }
+
+    /**
+     * The layouts a head unit offers: each "-headunit" layout, plus plain layouts that have no "-headunit" twin
+     * (the twin is the PC-sized one, too big for the head unit's screen). Same order as [phoneNames].
+     */
+    fun headUnitNames(all: List<String>): List<String> {
+        val shown = all.filter { it.endsWith("-headunit") || "$it-headunit" !in all }
+        val order = LABELS.keys.toList()
+        return shown.sortedWith(compareBy({ order.indexOf(it.removeSuffix("-headunit")).let { i -> if (i < 0) order.size else i } }, { it }))
+    }
+
+    /** What a head unit's layout list shows for [name]: the plain label, without "(head unit)". */
+    fun headUnitLabel(name: String): String = label(name).removeSuffix(" (head unit)")
+
+    /** The name a head unit uses for [name]: its "-headunit" twin when there is one. */
+    fun forHeadUnit(name: String, all: List<String>): String {
+        val head = name.removeSuffix("-headunit") + "-headunit"
+        return if (head in all) head else name
+    }
+
+    /** The name a phone uses for [name]: its plain twin when [name] is a "-headunit" layout that has one. */
+    fun forPhone(name: String, all: List<String>): String {
+        val plain = name.removeSuffix("-headunit")
+        return if (name != plain && plain in all) plain else name
+    }
+
+    /** The PC dashboard's address as typed, made usable: "http://" added when missing, no trailing "/". */
+    fun baseUrl(raw: String): String {
+        val t = raw.trim().trimEnd('/')
+        if (t.isEmpty()) throw IllegalArgumentException("no address")
+        return if (Regex("^[A-Za-z][A-Za-z0-9+.-]*://").containsMatchIn(t)) t else "http://$t"
+    }
+
+    /** Why a sync or upload to the PC dashboard failed, in plain words. */
+    fun syncError(e: Throwable): String = when (e) {
+        is IllegalArgumentException, is java.net.MalformedURLException ->
+            "That address isn't valid. Type it like http://192.168.1.20:8780."
+        is java.net.UnknownHostException, is java.net.ConnectException, is java.net.SocketTimeoutException,
+        is java.net.NoRouteToHostException -> "Can't reach the PC. Is the PC dashboard running, and is the PC on the same Wi-Fi?"
+        is org.json.JSONException, is IllegalStateException ->
+            "Something answered, but it isn't the PC dashboard. Check the address and the port (usually 8780)."
+        else -> "Can't reach the PC. Is the PC dashboard running, and is the PC on the same Wi-Fi?"
+    }
+
     fun names(ctx: Context): List<String> {
         val s = sortedSetOf<String>()
         ctx.assets.list("layouts")?.filter { it.endsWith(".json") }?.forEach { s.add(it.removeSuffix(".json")) }
@@ -89,8 +155,8 @@ object LayoutStore {
      * Mirror the PC dashboard's layouts (obddash): every layout there is saved here, and layouts synced earlier
      * that the PC no longer has are removed. Returns the names synced.
      */
-    fun sync(ctx: Context, baseUrl: String): List<String> {
-        val base = baseUrl.trimEnd('/')
+    fun sync(ctx: Context, address: String): List<String> {
+        val base = baseUrl(address)
         val list = JSONObject(get("$base/api/layouts")).getJSONArray("layouts")
         val done = ArrayList<String>()
         for (i in 0 until list.length()) {

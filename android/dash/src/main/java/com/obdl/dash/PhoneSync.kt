@@ -200,7 +200,7 @@ object PhoneSync {
             }
             // 3. probe the phone's own subnets (its hotspot in the car)
             if (where.size < peers.size && !cancel) {
-                peers.filter { it.id !in where }.forEach { status[it.id] = Status("looking", "scanning the local network") }; onChange()
+                peers.filter { it.id !in where }.forEach { status[it.id] = Status("looking", "Searching this Wi-Fi network…") }; onChange()
                 val open = probe(peers.filter { it.id !in where }.map { it.port }.toSet())
                 for (p in peers) if (p.id !in where) open.filter { it.second == p.port }
                     .firstOrNull { isListener(ctx, p.id, it.first, it.second) }?.let { where[p.id] = it }
@@ -210,8 +210,8 @@ object PhoneSync {
                 if (cancel) break
                 val w = where[p.id]
                 if (w == null) {
-                    status[p.id] = Status("not found", if (subnets().isEmpty()) "not on Wi-Fi or hotspot"
-                        else "not on this network (is it on and connected? some hotspots block devices from seeing each other)")
+                    status[p.id] = Status("not found", if (subnets().isEmpty()) "This phone isn't on Wi-Fi or a hotspot. Join the same network as the device, then tap Sync."
+                        else "Not on this network. Check the device is on and joined to the same Wi-Fi, then tap Sync. Some hotspots stop devices from seeing each other.")
                     onChange(); continue
                 }
                 Pairing.peers(ctx, Pairing.LISTENERS).firstOrNull { it.id == p.id }?.let {
@@ -251,9 +251,9 @@ object PhoneSync {
 
     /** Sends the laptop every drive it doesn't confirm holding (by sha256), smallest first. */
     private fun push(ctx: Context, id: String, host: String, port: Int, onChange: () -> Unit) {
-        status[id] = Status("syncing", "asking $host what it already has"); onChange()
+        status[id] = Status("syncing", "Checking which drives the PC already has…"); onChange()
         val man = getJson(ctx, id, host, port, "/sync/v1/manifest", 8000)
-        if (man == null) { status[id] = Status("error", "the laptop's drive list didn't load"); onChange(); return }
+        if (man == null) { status[id] = Status("error", "Couldn't read the PC's drive list. Tap Sync to try again."); onChange(); return }
         val arr = man.optJSONArray("drives") ?: org.json.JSONArray()
         val has = (0 until arr.length()).map { arr.getJSONObject(it).getString("sha256") }.toHashSet()
         val local = localDrives(ctx).map { (f, src) -> Triple(f, src, sha256(f)) }
@@ -262,15 +262,15 @@ object PhoneSync {
         var done = 0; var failed = ""
         for ((f, src, sha) in todo) {
             if (cancel) break
-            status[id] = Status("syncing", "sending ${f.name}", done, todo.size); onChange()
+            status[id] = Status("syncing", "Sending ${f.name}", done, todo.size); onChange()
             val err = upload(ctx, id, host, port, f, src, sha)
             if (err == null) { done++; confirm(ctx, listOf(sha)) } else failed = err
         }
         status[id] = when {
-            cancel -> Status("stopped", "$done of ${todo.size} sent; the rest go next time", done, todo.size, done)
-            failed.isNotEmpty() -> Status("error", "$done of ${todo.size} sent · $failed", done, todo.size, done)
-            todo.isEmpty() -> Status("done", "laptop has all ${local.size} drives")
-            else -> Status("done", "$done drive${if (done == 1) "" else "s"} sent", done, todo.size, done)
+            cancel -> Status("stopped", "$done of ${todo.size} sent. The rest go next time.", done, todo.size, done)
+            failed.isNotEmpty() -> Status("error", "$done of ${todo.size} sent. ${failed.replaceFirstChar { it.uppercase() }}.", done, todo.size, done)
+            todo.isEmpty() -> Status("done", "Your PC has all ${local.size} drives.")
+            else -> Status("done", "$done drive${if (done == 1) "" else "s"} sent.", done, todo.size, done)
         }
         onChange()
     }
@@ -286,7 +286,7 @@ object PhoneSync {
                 val code = c.responseCode
                 val resp = try { JSONObject(c.inputStream.bufferedReader().readText()) } catch (_: Exception) { null }
                 if (code == 200 && resp?.optString("sha256") == sha) return null
-                if (code in 400..499) return "laptop refused ${f.name} (HTTP $code)"
+                if (code in 400..499) return "the PC refused ${f.name} (HTTP $code)"
             } catch (_: Exception) {
                 // connection dropped: try again
             } finally { c.disconnect() }
@@ -295,9 +295,9 @@ object PhoneSync {
     }
 
     private fun pull(ctx: Context, id: String, host: String, port: Int, onChange: () -> Unit) {
-        status[id] = Status("syncing", "reading the drive list from $host"); onChange()
+        status[id] = Status("syncing", "Checking which drives are new…"); onChange()
         val man = getJson(ctx, id, host, port, "/sync/v1/manifest", 8000)
-        if (man == null) { status[id] = Status("error", "the drive list didn't load"); onChange(); return }
+        if (man == null) { status[id] = Status("error", "Couldn't read the head unit's drive list. Tap Sync to try again."); onChange(); return }
         val dir = drivesDir(ctx, id)
         val drives = man.optJSONArray("drives") ?: org.json.JSONArray()
         val todo = (0 until drives.length()).map { drives.getJSONObject(it) }.filter { d ->
@@ -307,15 +307,15 @@ object PhoneSync {
         var done = 0; var failed = ""
         for (d in todo) {
             if (cancel) break
-            status[id] = Status("syncing", d.getString("name"), done, todo.size); onChange()
+            status[id] = Status("syncing", "Copying ${d.getString("name")}", done, todo.size); onChange()
             val err = download(ctx, id, host, port, dir, d.getString("name"), d.getLong("size"), d.getString("sha256"))
             if (err == null) done++ else failed = err
         }
         status[id] = when {
-            cancel -> Status("stopped", "$done of ${todo.size} new drives copied; the rest resume next time", done, todo.size, done)
-            failed.isNotEmpty() -> Status("error", "$done of ${todo.size} copied · $failed", done, todo.size, done)
-            todo.isEmpty() -> Status("done", "up to date (${drives.length()} drives)")
-            else -> Status("done", "$done new drive${if (done == 1) "" else "s"}", done, todo.size, done)
+            cancel -> Status("stopped", "$done of ${todo.size} new drives copied. The rest come next time.", done, todo.size, done)
+            failed.isNotEmpty() -> Status("error", "$done of ${todo.size} copied. ${failed.replaceFirstChar { it.uppercase() }}.", done, todo.size, done)
+            todo.isEmpty() -> Status("done", "Up to date (${drives.length()} drives).")
+            else -> Status("done", "$done new drive${if (done == 1) "" else "s"} copied.", done, todo.size, done)
         }
         onChange()
     }

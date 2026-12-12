@@ -42,7 +42,9 @@ object Recorder {
     private fun uploadedDir(ctx: Context) = File(dir(ctx), "uploaded").apply { mkdirs() }
 
     @Synchronized fun start(ctx: Context) {
-        if (!enabled) return
+        // the saved setting is read too: [enabled] is only set when Settings or the head-unit dashboard opens,
+        // so after a restart a phone would otherwise record although Record every drive is off
+        if (!enabled || !Settings.get(ctx).record) return
         if (w != null) {
             // the adapter reconnected: carry on in the same file if the dropout was short (one ignition cycle,
             // one file); after a long gap, finish the old drive and start a new one
@@ -50,10 +52,13 @@ object Recorder {
             if (System.currentTimeMillis() - pausedAt <= RESUME_MS) { pausedAt = 0L; return }
             stop()
         }
-        rotate(ctx)
-        val f = File(dir(ctx), "drive-${stamp.format(Date())}.csv")
-        w = BufferedWriter(FileWriter(f), 16 * 1024).also { it.write("time,channel,value\n") }
-        file = f; rows = 0; marks = 0; startedAt = System.currentTimeMillis(); lastFlush = startedAt
+        // storage full or missing: the drive goes on without a recording rather than failing the link
+        try {
+            rotate(ctx)
+            val f = File(dir(ctx), "drive-${stamp.format(Date())}.csv")
+            w = BufferedWriter(FileWriter(f), 16 * 1024).also { it.write("time,channel,value\n") }
+            file = f; rows = 0; marks = 0; startedAt = System.currentTimeMillis(); lastFlush = startedAt
+        } catch (_: Exception) { try { w?.close() } catch (_: Exception) { }; w = null; pausedAt = 0L }
     }
 
     @Synchronized fun stop() {
@@ -92,18 +97,22 @@ object Recorder {
 
     @Synchronized fun mark(label: String): Boolean {
         val out = w ?: return false
-        marks++
-        out.write("${iso.format(Date())},mark,${clean(label)}\n")
-        out.flush(); lastFlush = System.currentTimeMillis()
-        return true
+        return try {
+            out.write("${iso.format(Date())},mark,${clean(label)}\n")
+            out.flush(); lastFlush = System.currentTimeMillis()
+            marks++
+            true
+        } catch (_: Exception) { stop(); false }  // storage full / removed: stop recording, never crash on a tap
     }
 
     /** An event row in the drive (for example "dtc_clear" when trouble codes are cleared), written at once. */
     @Synchronized fun event(channel: String, value: String): Boolean {
         val out = w ?: return false
-        out.write("${iso.format(Date())},$channel,${clean(value)}\n")
-        out.flush(); lastFlush = System.currentTimeMillis()
-        return true
+        return try {
+            out.write("${iso.format(Date())},$channel,${clean(value)}\n")
+            out.flush(); lastFlush = System.currentTimeMillis()
+            true
+        } catch (_: Exception) { stop(); false }
     }
 
     private fun clean(v: Any) = when (v) {
@@ -121,8 +130,10 @@ object Recorder {
         }
     }
 
-    fun pending(ctx: Context) = dir(ctx).listFiles().orEmpty()
-        .filter { it.isFile && it.name.endsWith(".csv") && it != file }.sortedBy { it.name }
+    fun pending(ctx: Context): List<File> {
+        val current = file.takeIf { open }
+        return dir(ctx).listFiles().orEmpty().filter { it.isFile && it.name.endsWith(".csv") && it != current }.sortedBy { it.name }
+    }
 
     fun summary(ctx: Context): String {
         val p = pending(ctx); val u = uploadedDir(ctx).listFiles().orEmpty().toList().filter { it.name.endsWith(".csv") }
@@ -132,8 +143,8 @@ object Recorder {
     }
 
     /** POST every finished recording to the PC dashboard (/api/upload). Returns a status line. */
-    fun upload(ctx: Context, baseUrl: String): String {
-        val base = baseUrl.trimEnd('/')
+    fun upload(ctx: Context, address: String): String {
+        val base = LayoutStore.baseUrl(address)
         var ok = 0; var fail = ""
         for (f in pending(ctx)) {
             try {

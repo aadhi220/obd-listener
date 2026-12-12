@@ -5,6 +5,7 @@ import com.obdl.obd.BleTransport
 import com.obdl.obd.Channels
 import com.obdl.obd.ClassicTransport
 import com.obdl.obd.Elm
+import com.obdl.obd.OpenGuard
 import com.obdl.obd.TcpTransport
 import com.obdl.obd.Transport
 import java.util.concurrent.LinkedBlockingQueue
@@ -17,18 +18,27 @@ import java.util.concurrent.LinkedBlockingQueue
 class Poller(private val ctx: Context) : Thread("obd-poller") {
     @Volatile var stopFlag = false
     private val cmds = LinkedBlockingQueue<String>()
-    private var transport: Transport? = null
+    @Volatile private var transport: Transport? = null
+    /** Ends an open still in progress: [shutdown] closes the socket that is connecting. */
+    private val guard = OpenGuard()
 
     fun request(cmd: String) { cmds.offer(cmd) }
 
     private fun open(): Transport {
         val s = Settings.get(ctx)
-        if (s.sourceKind != "tcp" && s.bleMac.isBlank())
-            throw IllegalStateException("No OBD adapter chosen yet: open Settings and find your adapter")
+        if (if (s.sourceKind == "tcp") s.tcp.isBlank() else s.bleMac.isBlank())
+            throw IllegalStateException(if (s.mode == Settings.PHONE) "No adapter chosen yet. On the home screen, tap Set up adapter"
+                else "No adapter chosen yet. Open Settings and tap Find")
+        // without the permission Android throws a long system message: say it plainly instead
+        if (s.sourceKind != "tcp" && Connection.missingPermissions(ctx).isNotEmpty()) throw SecurityException("permission missing")
         return when (s.sourceKind) {
             "ble" -> BleTransport(ctx, s.bleMac)
-            "bt" -> ClassicTransport(s.bleMac)
-            else -> { val (h, p) = s.tcp.split(":").let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: 35000) }; TcpTransport(h, p) }
+            "bt" -> ClassicTransport(s.bleMac, guard)
+            else -> {
+                // an address saved before it was checked falls back to the old reading (port 35000 when unclear)
+                val (h, p) = TcpAddress.parse(s.tcp) ?: s.tcp.split(":").let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: TcpAddress.DEFAULT_PORT) }
+                TcpTransport(h, p, ctx, guard)
+            }
         }
     }
 
@@ -36,21 +46,31 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
         var failures = 0
         while (!stopFlag) {
             try {
-                Store.state = "connecting"; Store.detail = if (failures > 0) "attempt ${failures + 1}" else ""
+                Store.state = "connecting"; Store.detail = if (failures > 0) "Try ${failures + 1}" else ""
                 val t = open(); transport = t
+                // shut down while opening: drop the link instead of taking over the adapter
+                if (stopFlag) break
                 Store.source = t.name
                 val elm = Elm(t)
-                Store.detail = elm.init()
+                fun isElm(v: String) = v.uppercase().let { it.contains("ELM") || it.contains("STN") }
+                // a reset reply lost on a slow link is common: ask once more before giving up
+                val version = elm.init().let { if (isElm(it)) it else elm.init() }
+                // something opened a link but isn't an ELM327 (or hung after reset): say so, not "switch the ignition on"
+                if (!isElm(version))
+                    throw IllegalStateException("The adapter didn't answer. Unplug it for 10 s and plug it back in")
+                Store.detail = WAITING_TEXT
                 Store.state = "waiting for ignition"
                 while (!stopFlag) {
-                    val (ok, lines) = elm.connectVehicle()
+                    val (ok, _) = elm.connectVehicle()
                     if (ok) break
-                    Store.detail = lines.joinToString(" | ").take(80)
+                    // the adapter's own replies ("SEARCHING... UNABLE TO CONNECT") mean nothing to a driver
+                    Store.detail = WAITING_TEXT
                     Recorder.expire()
                     serviceCommands(null)
                     sleep(2000)
                 }
                 val sup = elm.supported01()
+                if (stopFlag) break
                 Store.state = "live"; Store.detail = elm.protocolName
                 failures = 0
                 Recorder.start(ctx)  // one recording per ignition cycle (resumes the same file after a short dropout)
@@ -60,7 +80,7 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
                 // reconnect by itself, waiting longer each time (3, 6, 12, 24, then every 30 s) to spare the battery
                 failures++
                 val wait = minOf(3000L shl minOf(failures - 1, 4), 30_000L)
-                Store.state = "error"; Store.detail = Connection.plain(e.message ?: e.toString()).take(100) + " · retrying in ${wait / 1000} s"
+                Store.state = "error"; Store.detail = Connection.sentence(Connection.plain(e).take(100)) + " Trying again in ${wait / 1000} s."
                 Recorder.pause()
                 try { sleep(wait) } catch (_: InterruptedException) { }
             } finally {
@@ -104,7 +124,7 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
     private fun serviceCommands(elm: Elm?) {
         while (true) {
             val c = cmds.poll() ?: return
-            if (elm == null) { Store.dtcError = "car not connected"; Store.version++; continue }
+            if (elm == null) { Store.dtcError = "The car isn't connected"; Store.version++; continue }
             try {
                 when (c) {
                     "dtc" -> { Store.dtc = elm.report(); Store.dtcError = null; readMil(elm) }
@@ -132,9 +152,10 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
         catch (_: Exception) { }
     }
 
-    fun shutdown() { stopFlag = true; interrupt(); transport?.close() }
+    fun shutdown() { stopFlag = true; guard.cancel(); interrupt(); transport?.close() }
 
     companion object {
+        const val WAITING_TEXT = "Switch the ignition on. The engine can stay off."
         val KEEPALIVE = mapOf(0x0C to 1.0, 0x05 to 0.2, 0x03 to 0.5, 0x01 to 0.1)
         /** rpm, speed, MAP, load, coolant, IAT, STFT, LTFT, O2 1+2, pedal, throttle cmd/actual, timing, voltage,
          *  fuel status, monitor status: enough to diagnose an episode from any recording. */

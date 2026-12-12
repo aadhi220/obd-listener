@@ -6,6 +6,7 @@ import android.os.Looper
 import com.obdl.obd.BleTransport
 import com.obdl.obd.ClassicTransport
 import com.obdl.obd.Elm
+import com.obdl.obd.OpenGuard
 import com.obdl.obd.TcpTransport
 import com.obdl.obd.Transport
 
@@ -53,12 +54,15 @@ class AdapterCheck(
 
     private fun set(s: Step, state: State, detail: String = s.detail) { s.state = state; s.detail = detail; changed() }
 
-    fun cancel() { cancelled = true; interrupt(); transport?.close() }
+    /** Ends an open still in progress too: [guard] closes the socket that is connecting. */
+    private val guard = OpenGuard()
+
+    fun cancel() { cancelled = true; guard.cancel(); interrupt(); transport?.close() }
 
     override fun run() {
         try { check() } catch (e: Exception) {
             if (!cancelled) {
-                steps.firstOrNull { it.state == State.RUNNING }?.let { set(it, State.BAD, (e.message ?: e.toString()).take(160)) }
+                steps.firstOrNull { it.state == State.RUNNING }?.let { set(it, State.BAD, Connection.sentence(Connection.plain(e).take(160))) }
             }
         } finally {
             transport?.close(); transport = null
@@ -71,7 +75,7 @@ class AdapterCheck(
 
     private fun check() {
         set(link, State.RUNNING, when (kind) { "tcp" -> "Opening $address…"; else -> "Connecting to $address…" })
-        val t = try { open() } catch (e: Exception) { set(link, State.BAD, linkHint(e)); return }
+        val t = try { open() } catch (e: Exception) { if (!cancelled) set(link, State.BAD, linkHint(e)); return }
         transport = t
         if (cancelled) return
         set(link, State.OK, when (kind) { "ble" -> "Bluetooth LE link open"; "bt" -> "Classic Bluetooth link open"; else -> "Wi-Fi link open" })
@@ -82,7 +86,8 @@ class AdapterCheck(
         if (cancelled) return
         when {
             !version.uppercase().contains("ELM") && !version.uppercase().contains("STN") ->
-                { set(chip, State.BAD, "No ELM327 answer (got “${version.take(40)}”). Is this an OBD adapter?"); return }
+                { set(chip, State.BAD, if (version.isBlank()) "Nothing answered. Is this an OBD adapter, and is it the only app connected to it?"
+                    else "It answered, but not like an OBD adapter. Is this the right device?"); return }
             version.contains("2.1") -> set(chip, State.WARN, "$version. Many “v2.1” adapters are cheap clones that miss commands; it may still work.")
             else -> set(chip, State.OK, version)
         }
@@ -91,9 +96,9 @@ class AdapterCheck(
         var ok = false
         for (attempt in 1..2) {
             if (cancelled) return
-            val (answered, lines) = elm.connectVehicle()
+            val (answered, _) = elm.connectVehicle()
             if (answered) { ok = true; break }
-            car.detail = "No answer yet (${lines.joinToString(" ").take(60)}). Trying again…"; changed()
+            car.detail = "No answer yet. Trying again…"; changed()
         }
         if (!ok) {
             set(car, State.WARN, "The adapter works but the car didn't answer. Switch the ignition on (the engine can stay off) and check again.")
@@ -122,18 +127,36 @@ class AdapterCheck(
 
     private fun open(): Transport = when (kind) {
         "ble" -> BleTransport(ctx, address)
-        "bt" -> ClassicTransport(address)
-        else -> { val (h, p) = address.split(":").let { it[0] to (it.getOrNull(1)?.toIntOrNull() ?: 35000) }; TcpTransport(h, p) }
+        "bt" -> ClassicTransport(address, guard)
+        else -> {
+            val (h, p) = TcpAddress.parse(address) ?: throw IllegalArgumentException("invalid port")
+            TcpTransport(h, p, ctx, guard)
+        }
     }
 
     private fun linkHint(e: Exception): String {
-        val why = Connection.plain(e.message ?: e.toString())
+        val msg = e.message ?: e.toString()
+        if (msg.contains("Bluetooth is off")) return "Bluetooth is off. Turn it on and check again."
+        if (msg.contains("no Bluetooth adapter")) return "This device has no Bluetooth. Choose a Wi-Fi adapter instead."
+        if (kind == "bt" && msg.contains("can't open the Bluetooth adapter")) return "Can't open the adapter. Check it is plugged in and its light is on, " +
+            "and that it is paired in Android's Bluetooth settings. Close other OBD apps and switch the head unit off, then check again."
+        val why = Connection.plain(e)
+        val whyS = Connection.sentence(why)
         return when (kind) {
-            "tcp" -> "$why. Is the phone on the adapter's Wi-Fi network, and is the address right (often 192.168.0.10:35000)?"
-            "bt" -> "$why. Is the adapter plugged in, and paired in Android's Bluetooth settings? Another app or the head unit may be using it."
-            else -> "$why. Is the adapter plugged in and close by? Another app or the head unit may be using it."
+            // a wrong address is fixed in the field, so the network hints would only mislead
+            "tcp" -> if (badAddress(e, why)) "That address isn't valid. ${TcpAddress.HELP}"
+                else if (msg.startsWith("not on Wi-Fi")) "$why, then check again."
+                else "$whyS Is the phone on the adapter's Wi-Fi network, and is the address right (often 192.168.0.10:35000)? " +
+                    "If mobile data or a VPN is on, turn it off and check again. If the head unit or another phone is connected to the adapter, disconnect it first."
+            "bt" -> "$whyS Is the adapter plugged in, and paired in Android's Bluetooth settings? Another app or the head unit may be using it."
+            else -> "$whyS Is the adapter plugged in and close by? Another app or the head unit may be using it."
         }
     }
+
+    /** True when [e] means the address itself is wrong or can't be looked up, not that the network failed. */
+    private fun badAddress(e: Exception, why: String): Boolean =
+        e is java.net.UnknownHostException || e.cause is java.net.UnknownHostException ||
+            TcpAddress.parse(address) == null || why.startsWith("That address isn't valid")
 
     private fun verdictText(): String = when {
         cancelled -> "Check stopped."

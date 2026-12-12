@@ -9,7 +9,7 @@ class Settings(
     var bleMac: String,       // the Bluetooth adapter's address, LE or classic (the name predates classic support)
     var tcp: String,
     var layout: String,
-    var dashUrl: String,      // PC dashboard to sync layouts from
+    var dashUrl: String,      // PC dashboard to sync layouts from; "" when not used
     var safe: SafeArea,       // usable part of the screen; nothing is drawn or touched outside it
     var record: Boolean,      // record every drive
     var mode: String,         // "headunit", "phone", or "" before the first-launch choice
@@ -29,6 +29,7 @@ class Settings(
     companion object {
         const val HEAD_UNIT = "headunit"
         const val PHONE = "phone"
+        private const val OLD_DASH_URL = "http://192.168.1.100:8780"
 
         fun get(ctx: Context): Settings {
             val p = ctx.getSharedPreferences("obddash", Context.MODE_PRIVATE)
@@ -41,8 +42,9 @@ class Settings(
             }
             return Settings(
                 p.getString("sourceKind", "ble")!!, p.getString("bleMac", "")!!,
-                p.getString("tcp", "192.168.0.10:35000")!!, p.getString("layout", LayoutStore.DEFAULT)!!,
-                p.getString("dashUrl", "http://192.168.1.100:8780")!!, SafeArea(p.getFloat("safeLeft", 0f), p.getFloat("safeTop", 0f),
+                p.getString("tcp", "")!!, p.getString("layout", LayoutStore.DEFAULT)!!,
+                // older versions filled in a made-up PC address; treat it as not set
+                p.getString("dashUrl", "")!!.let { if (it == OLD_DASH_URL) "" else it }, SafeArea(p.getFloat("safeLeft", 0f), p.getFloat("safeTop", 0f),
                     p.getFloat("safeRight", 0f), p.getFloat("safeBottom", SafeArea.HEAD_UNIT_DEFAULT.bottom)).clamped(),
                 p.getBoolean("record", true), mode, id,
                 p.getString("deviceName", null) ?: defaultName(mode), p.getBoolean("autoConnect", false))

@@ -138,11 +138,14 @@ class ReplayPlayer(val data: ReplayData) : Thread("replay") {
     fun seek(pos: Double) = synchronized(lock) { seekTo = pos.coerceIn(0.0, data.dur) }
 
     override fun run() {
-        Store.clock = { data.t0 + position() }
+        val myClock = { data.t0 + position() }
+        Store.clock = myClock
         Store.state = "replay"; Store.source = data.name; Store.detail = ""
         var i = 0
         try {
             while (!stopFlag) {
+                // a live link started from another screen (Trouble codes, adapter setup) wins over the replay
+                if (Connection.on) break
                 val target = synchronized(lock) { val s = seekTo; seekTo = null; s }
                 if (target != null) i = jump(target)
                 if (Store.state != "replay") { Store.state = "replay"; Store.source = data.name; Store.detail = "" }
@@ -152,7 +155,10 @@ class ReplayPlayer(val data: ReplayData) : Thread("replay") {
                 if (i >= data.size) synchronized(lock) { anchorPos = data.dur; ended = true; Store.version++ }
                 sleep(20)
             }
-        } catch (_: InterruptedException) { }
+        } catch (_: InterruptedException) {
+        } finally {
+            if (Store.clock === myClock) Store.clock = null
+        }
     }
 
     private fun emit(i: Int) {

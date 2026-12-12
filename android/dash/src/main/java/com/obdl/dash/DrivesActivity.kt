@@ -17,7 +17,7 @@ class DrivesActivity : PhoneScreen() {
                         "Drives from a paired head unit arrive here when the phone syncs.")))
                 return
             }
-            col.addView(muted("${files.size} ${if (files.size == 1) "drive" else "drives"}, newest first. Tap one to replay it with a timeline. Live data pauses while it plays."))
+            col.addView(muted("${files.size} ${if (files.size == 1) "drive" else "drives"}, newest first. Tap one to replay it with a timeline. Live data pauses while it plays and comes back when you close the replay."))
             col.addView(space(10))
             val fmt = SimpleDateFormat("EEE d MMM yyyy, HH:mm", Locale.US)
             val nameFmt = SimpleDateFormat("yyyyMMdd-HHmmss", Locale.US)
@@ -48,7 +48,9 @@ class DrivesActivity : PhoneScreen() {
     companion object {
         /** This phone's recordings plus the drives collected from head units, newest first. */
         fun all(ctx: android.content.Context): List<File> {
-            val own = ReplayData.list(Recorder.dir(ctx))
+            // the drive being recorded isn't finished: replaying it would cut the link and stop the recording
+            val current = Recorder.file.takeIf { Recorder.open }
+            val own = ReplayData.list(Recorder.dir(ctx)).filter { it != current }
             val collected = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "drives").listFiles().orEmpty()
                 .filter { it.isDirectory }.flatMap { ReplayData.list(it) }
             return (own + collected).sortedByDescending { it.name.removePrefix("drive-") }

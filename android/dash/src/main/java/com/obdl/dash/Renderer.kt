@@ -8,6 +8,7 @@ import android.graphics.RectF
 import android.graphics.Typeface
 import com.obdl.obd.Channel
 import com.obdl.obd.Channels
+import com.obdl.obd.Vehicle
 import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.cos
@@ -42,6 +43,33 @@ object Renderer {
         val yy = when (b) { B.MIDDLE -> y - (fm.ascent + fm.descent) / 2; B.TOP -> y - fm.ascent; B.BOTTOM -> y - fm.descent }
         c.drawText(s, x, yy, txt)
         return txt.measureText(s)
+    }
+
+    /** The note for an empty channel whose car numbers (gears, engine size) are not set, or null. */
+    private fun note(id: String, v: Any?): String? = if (v == null) Vehicle.current.missingNote(id) else null
+
+    /**
+     * A muted note no wider than [maxW]: one line, scaled down to fit; on a narrow widget it breaks before " in "
+     * so the two halves can stay larger.
+     */
+    private fun fitNote(c: Canvas, s: String, x: Float, y: Float, maxSize: Float, maxW: Float, color: Int, a: A = A.CENTER) {
+        fun fit(t: String): Float {
+            txt.textSize = maxSize; txt.typeface = Typeface.DEFAULT
+            val tw = txt.measureText(t)
+            return if (tw <= maxW || tw <= 0f) maxSize else maxSize * maxW / tw
+        }
+        val one = fit(s)
+        val cut = s.indexOf(" in ")
+        if (one < maxSize * 0.6f && cut > 0) {
+            val l1 = s.substring(0, cut); val l2 = s.substring(cut + 1)
+            val two = min(fit(l1), fit(l2))
+            if (two > one) {
+                text(c, l1, x, y - two * 0.6f, two, color, a, false)
+                text(c, l2, x, y + two * 0.6f, two, color, a, false)
+                return
+            }
+        }
+        text(c, s, x, y, one, color, a, false)
     }
 
     private fun panel(c: Canvas, w: Float, h: Float, T: Theme, wd: Widget) {
@@ -118,7 +146,9 @@ object Renderer {
                 fill.color = col; c.drawCircle(cx, cy, r * 0.06f, fill)
             }
         }
-        text(c, fmt(v, wd, ch), cx, cy + r * 0.42f, r * 0.3f, zone(wd, v, T))
+        val nt = note(wd.channel, v)
+        if (nt != null) fitNote(c, nt, cx, cy + r * 0.42f, r * 0.16f, r * 1.5f, T.muted)
+        else text(c, fmt(v, wd, ch), cx, cy + r * 0.42f, r * 0.3f, zone(wd, v, T))
         val lbl = wd.str("label").ifEmpty { ch?.name ?: wd.channel }; val un = wd.str("unit").ifEmpty { ch?.unit ?: "" }
         text(c, if (un.isNotBlank() && !lbl.equals(un, true)) "$lbl · $un" else lbl, cx, cy + r * 0.72f, r * 0.11f, T.muted, heavy = false)
     }
@@ -133,16 +163,20 @@ object Renderer {
         val z = zone(wd, v, T); val col = if (z == T.ink) color(wd.str("color"), T.accent) else z
         val p = min(w, h) * 0.12f
         val label = wd.str("label").ifEmpty { ch?.name ?: wd.channel }; val unit = wd.str("unit").ifEmpty { ch?.unit ?: "" }
+        val nt = note(wd.channel, v)
         if (wd.str("orient") == "v") {
             val bx = w * 0.3f; val bw = w * 0.4f; val by = p + h * 0.12f; val bh = h - by - h * 0.2f
             fill.color = T.line; c.drawRect(bx, by, bx + bw, by + bh, fill); fill.color = col; c.drawRect(bx, by + bh * (1 - f), bx + bw, by + bh, fill)
-            text(c, "${fmt(v, wd, ch)} $unit", w / 2, p + h * 0.04f, min(w * 0.16f, h * 0.09f), z, b = B.TOP)
+            if (nt != null) fitNote(c, nt, w / 2, p + h * 0.08f, min(w * 0.12f, h * 0.06f), w - 2 * p, T.muted)
+            else text(c, "${fmt(v, wd, ch)} $unit", w / 2, p + h * 0.04f, min(w * 0.16f, h * 0.09f), z, b = B.TOP)
             text(c, label, w / 2, h - p, min(w * 0.11f, h * 0.06f), T.muted, heavy = false, b = B.BOTTOM)
         } else {
             val bh = h * 0.22f; val by = h - p - bh
             fill.color = T.line; c.drawRect(p, by, w - p, by + bh, fill); fill.color = col; c.drawRect(p, by, p + (w - 2 * p) * f, by + bh, fill)
             text(c, label, p, p, h * 0.2f, T.muted, A.LEFT, false, B.TOP)
-            text(c, "${fmt(v, wd, ch)} $unit", w - p, p, h * 0.26f, z, A.RIGHT, true, B.TOP)
+            // the note goes on the empty bar, which is wider than the space beside the label
+            if (nt != null) fitNote(c, nt, w / 2, by + bh / 2, bh * 0.6f, w - 4 * p, T.muted)
+            else text(c, "${fmt(v, wd, ch)} $unit", w - p, p, h * 0.26f, z, A.RIGHT, true, B.TOP)
         }
     }
 
@@ -152,6 +186,8 @@ object Renderer {
         val left = wd.str("align") == "left"; val x = if (left) w * 0.08f else w / 2; val a = if (left) A.LEFT else A.CENTER
         val s = fmt(v, wd, ch); val size = min(h * 0.5f, (w * 1.6f) / max(3, s.length + 1))
         text(c, wd.str("label").ifEmpty { ch?.name ?: wd.channel }, x, h * 0.2f, min(h * 0.15f, w * 0.09f), T.muted, a, false)
+        val nt = note(wd.channel, v)
+        if (nt != null) { fitNote(c, nt, x, h * 0.56f, min(h * 0.16f, w * 0.1f), if (left) w * 0.86f else w * 0.88f, T.muted, a); return }
         text(c, s, x, h * 0.56f, size, zone(wd, v, T), a)
         val unit = wd.str("unit").ifEmpty { ch?.unit ?: "" }
         if (unit.isNotEmpty()) text(c, unit, x, h * 0.86f, min(h * 0.13f, w * 0.08f), T.muted, a, false)
@@ -189,6 +225,10 @@ object Renderer {
             c.drawPath(path, stroke)
         }
         c.restore()
+        // channels that stay empty until the car's numbers are set say so in the empty plot
+        ids.mapNotNull { note(it, Store.values[it]) }.distinct().forEachIndexed { i, nt ->
+            fitNote(c, nt, (left + right) / 2, (top + bot) / 2 + i * min(h * 0.09f, 24f), min(h * 0.07f, 18f), right - left - 8, T.muted)
+        }
         ids.forEachIndexed { k, id ->
             val ch = Channels.BY_ID[id]
             lx += text(c, "${ch?.name ?: id}: ${fmt(Store.values[id], null, ch)} ${ch?.unit ?: ""}", lx, top * 0.5f, fs, cols[k], A.LEFT) + fs * 1.5f

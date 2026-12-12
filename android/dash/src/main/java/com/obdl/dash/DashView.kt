@@ -66,6 +66,10 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
     private val markPill = RectF()
     private var flashUntil = 0L
     private var flashText = ""
+    /** A one-line hint shown across the top until this time (the phone's first dashboard visit). */
+    private var hintUntil = 0L
+    private var hintText = ""
+    fun showHint(text: String, ms: Long = 4000) { hintText = text; hintUntil = System.currentTimeMillis() + ms; invalidate() }
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
 
     companion object {
@@ -75,7 +79,7 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
     private val ticker = object : Runnable {
         override fun run() {
             val l = layout
-            val animated = Recorder.recording || replay != null || System.currentTimeMillis() < flashUntil ||
+            val animated = Recorder.recording || replay != null || System.currentTimeMillis() < flashUntil || System.currentTimeMillis() < hintUntil ||
                 (l != null && l.pages[page].widgets.any { it.type == "chart" || (it.type == "lamp" && it.bool("blink", false)) })
             if (Store.version != lastVersion || animated) invalidate()
             postDelayed(this, if (animated) 66L else 100L)  // ~15 fps with charts, 10 fps otherwise
@@ -176,11 +180,13 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
             p.color = if (on) th.accent else Color.argb(255, 27, 34, 48)
             c.drawRoundRect(rect, 10 * d, 10 * d, p)
             p.color = if (on) Color.WHITE else th.ink; p.textSize = 17 * d; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = true
+            // a narrow phone's buttons are small: shrink the label until it fits
+            while (p.textSize > 10 * d && p.measureText(label) > rect.width() - 6 * d) p.textSize -= 1 * d
             c.drawText(label, rect.centerX(), rect.centerY() + 6 * d, p); p.isFakeBoldText = false
         }
         button(rbPlay, if (r.paused || r.ended) "▶" else "❚❚", true)
         button(rbBack, "−10s"); button(rbFwd, "+10s")
-        if (!rbMark.isEmpty) button(rbMark, "M ▶")
+        if (!rbMark.isEmpty) button(rbMark, "Next mark")
         button(rbSpeed, if (r.speed < 1) "½×" else "%d×".format(r.speed.toInt()))
         button(rbExit, "✕")
 
@@ -273,6 +279,18 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
         return false
     }
 
+    /** A cog of [r] outer radius at (cx, cy), drawn with the current paint colour. */
+    private fun drawCog(c: Canvas, cx: Float, cy: Float, r: Float, hole: Int) {
+        val teeth = 8
+        for (i in 0 until teeth) {
+            c.save(); c.rotate(i * 360f / teeth, cx, cy)
+            c.drawRect(cx - r * 0.2f, cy - r, cx + r * 0.2f, cy - r * 0.6f, p)
+            c.restore()
+        }
+        c.drawCircle(cx, cy, r * 0.72f, p)
+        val keep = p.color; p.color = hole; c.drawCircle(cx, cy, r * 0.3f, p); p.color = keep
+    }
+
     /** Page dots, connection status and the settings button: all inside the safe area. */
     private fun drawOverlay(c: Canvas, l: Layout, sh: Float) {
         val d = resources.displayMetrics.density
@@ -284,22 +302,36 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
         val s = 40 * d
         val sw = safeW()
         gear.set(sw - s - 4 * d, 4 * d, sw - 4 * d, 4 * d + s)
-        p.color = when (Store.state) { "live" -> l.theme.ok; "replay" -> l.theme.accent; "error" -> l.theme.alarm; else -> l.theme.warn }
-        p.alpha = 200; c.drawCircle(gear.centerX(), gear.centerY(), 7 * d, p); p.alpha = 255
+        val stateColor = when (Store.state) { "live" -> l.theme.ok; "replay" -> l.theme.accent; "error" -> l.theme.alarm; else -> l.theme.warn }
+        var textRight = gear.left - 4 * d
+        if (allowPortrait) {
+            // phones: a visible settings button (cog on a round backing), with the status dot beside it
+            p.color = Color.argb(150, 27, 34, 48); c.drawCircle(gear.centerX(), gear.centerY(), s / 2, p)
+            p.color = l.theme.ink; drawCog(c, gear.centerX(), gear.centerY(), 12 * d, Color.argb(255, 27, 34, 48))
+            p.color = stateColor; p.alpha = 220; c.drawCircle(gear.left - 10 * d, gear.centerY(), 5 * d, p); p.alpha = 255
+            textRight = gear.left - 20 * d
+        } else {
+            p.color = stateColor
+            p.alpha = 200; c.drawCircle(gear.centerX(), gear.centerY(), 7 * d, p); p.alpha = 255
+        }
         if (Extensions.hasNotice()) {  // e.g. a newer release: settings show what it is
             p.color = l.theme.accent; p.style = Paint.Style.STROKE; p.strokeWidth = 2.5f * d
-            c.drawCircle(gear.centerX(), gear.centerY(), 12 * d, p); p.style = Paint.Style.FILL
+            c.drawCircle(gear.centerX(), gear.centerY(), if (allowPortrait) s / 2 - 1.5f * d else 12 * d, p); p.style = Paint.Style.FILL
         }
         if (Store.state != "live" && Store.state != "replay") {
             p.color = l.theme.muted; p.textSize = 13 * d; p.textAlign = Paint.Align.RIGHT
-            c.drawText("${Store.state} ${Store.detail}".take(70), gear.left - 4 * d, gear.centerY() + 4 * d, p)
+            // phones show the plain state word, plus the reason when it can't connect; the head unit adds the poller's detail
+            val parts = if (allowPortrait) listOf(Connection.stateText(), if (Store.state == "error") Store.detail.substringBefore(" Trying again") else "")
+                else listOf(Connection.stateText(), Store.detail)
+            c.drawText(parts.filter { it.isNotEmpty() }.joinToString(" · ").take(80), textRight, gear.centerY() + 4 * d, p)
         }
+        if (System.currentTimeMillis() < hintUntil && hintText.isNotEmpty()) drawHint(c, l, sh)
         // REC · MARK pill, top-left. Big enough to hit while driving; tap = mark this moment in the recording.
         markPill.setEmpty()
         if (Recorder.recording) {
             val secs = (System.currentTimeMillis() - Recorder.startedAt) / 1000
             val flashing = System.currentTimeMillis() < flashUntil
-            val label = if (flashing) flashText else "REC %d:%02d  ·  MARK".format(secs / 60, secs % 60)
+            val label = if (flashing) flashText else "REC %d:%02d  ·  Tap to mark".format(secs / 60, secs % 60)
             p.textSize = 16 * d; p.textAlign = Paint.Align.LEFT; p.isFakeBoldText = true
             val tw = p.measureText(label)
             markPill.set(6 * d, 6 * d, 6 * d + 34 * d + tw + 14 * d, 6 * d + 44 * d)
@@ -311,6 +343,30 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
             c.drawText(label, markPill.left + 34 * d, markPill.centerY() + 6 * d, p)
             p.isFakeBoldText = false
         }
+    }
+
+    /** The hint as a dark band in the middle of the screen, wrapped to its width. */
+    private fun drawHint(c: Canvas, l: Layout, sh: Float) {
+        val d = resources.displayMetrics.density
+        val sw = safeW()
+        p.textSize = 16 * d; p.textAlign = Paint.Align.CENTER; p.isFakeBoldText = false
+        val maxW = sw - 48 * d
+        val lines = ArrayList<String>()
+        for (sentence in hintText.split("\n")) {
+            var line = ""
+            for (word in sentence.split(" ")) {
+                val t = if (line.isEmpty()) word else "$line $word"
+                if (p.measureText(t) > maxW && line.isNotEmpty()) { lines.add(line); line = word } else line = t
+            }
+            if (line.isNotEmpty()) lines.add(line)
+        }
+        val lh = 22 * d
+        val boxH = lines.size * lh + 20 * d
+        val top = sh / 2 - boxH / 2
+        p.color = Color.argb(230, 20, 25, 34)
+        c.drawRoundRect(RectF(12 * d, top, sw - 12 * d, top + boxH), 14 * d, 14 * d, p)
+        p.color = l.theme.ink
+        lines.forEachIndexed { i, t -> c.drawText(t, sw / 2, top + 10 * d + (i + 1) * lh - 6 * d, p) }
     }
 
     private var downX = 0f; private var downY = 0f; private var downT = 0L
@@ -366,10 +422,15 @@ class DashView(ctx: Context, private val onSettings: () -> Unit, private val onD
 
     private fun tap(x: Float, y: Float) {
         val pad = 12 * resources.displayMetrics.density
+        if (System.currentTimeMillis() < hintUntil) { hintUntil = 0L; invalidate() }  // any tap closes the hint
         if (x >= gear.left - pad && y <= gear.bottom + pad) { onSettings(); return }
         if (!markPill.isEmpty && x <= markPill.right + pad && y <= markPill.bottom + pad) {
             val n = Recorder.marks + 1
-            if (Recorder.mark("mark $n")) { flashText = "MARKED #$n"; flashUntil = System.currentTimeMillis() + 1500; invalidate() }
+            val wasOpen = Recorder.open
+            val ok = Recorder.mark("mark $n")
+            if (ok) { flashText = "Marked #$n"; flashUntil = System.currentTimeMillis() + 1500; invalidate() }
+            // the pill is gone once recording stops, so say why in the middle of the screen
+            else showHint(if (wasOpen) "Can't save the mark. The storage may be full, so recording stopped." else "Not recording, so nothing was marked.", 4000)
             return
         }
         val l = shown() ?: return

@@ -10,8 +10,11 @@ import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
 import android.bluetooth.BluetoothSocket
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.os.Build
 import java.io.ByteArrayOutputStream
+import java.io.Closeable
 import java.io.InputStream
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -31,20 +34,88 @@ interface Transport {
     fun close()
 }
 
-/** Wi-Fi ELM327 adapters. */
-class TcpTransport(host: String, port: Int) : Transport {
-    private val sock = Socket()
+/**
+ * Lets another thread stop a transport that is still opening. A blocking connect() only ends when its socket is
+ * closed, so the transport hands the socket it is connecting to [track], and [cancel] closes it.
+ */
+class OpenGuard {
+    @Volatile var cancelled = false
+        private set
+    @Volatile private var pending: Closeable? = null
+
+    fun track(c: Closeable?) {
+        pending = c
+        if (cancelled) quietClose(c)
+    }
+
+    fun cancel() { cancelled = true; quietClose(pending) }
+
+    /** Throws when [cancel] was called, so an opening transport stops between attempts. */
+    fun stopIfCancelled() { if (cancelled) throw IllegalStateException("check stopped") }
+
+    private fun quietClose(c: Closeable?) { try { c?.close() } catch (_: Exception) { } }
+}
+
+/**
+ * Wi-Fi ELM327 adapters. The adapter's network has no internet, so with mobile data on Android keeps mobile data as
+ * the default network and a plain socket would go there. With a [ctx], the socket is bound to the Wi-Fi network.
+ */
+class TcpTransport(host: String, port: Int, ctx: Context? = null, guard: OpenGuard? = null) : Transport {
+    private val sock: Socket
     private val inp: InputStream
     private val out: OutputStream
     private val buf = ByteArrayOutputStream()
     override val name = "tcp:$host:$port"
 
     init {
-        sock.connect(InetSocketAddress(host, port), 5000)
+        val local = host == "localhost" || host.startsWith("127.")
+        var wifiFound = true
+        sock = if (ctx != null && !local) openOnWifi(ctx).let { (s, found) -> wifiFound = found; s } else Socket()
+        guard?.track(sock)
+        guard?.stopIfCancelled()
+        try {
+            sock.connect(InetSocketAddress(host, port), 5000)
+        } catch (e: Exception) {
+            try { sock.close() } catch (_: Exception) { }
+            guard?.stopIfCancelled()
+            // the likeliest reason, said plainly: the phone isn't on any Wi-Fi network
+            if (!wifiFound) throw IllegalStateException("not on Wi-Fi: ${e.message ?: e}")
+            throw e
+        }
+        guard?.track(null)
         sock.soTimeout = 20
         sock.tcpNoDelay = true
         inp = sock.getInputStream()
         out = sock.getOutputStream()
+    }
+
+    companion object {
+        /**
+         * An unconnected socket that goes over Wi-Fi when Wi-Fi isn't the default network (an adapter's network has
+         * no internet, so the phone keeps mobile data as the default). The flag is false when the phone has no
+         * Wi-Fi network at all (the socket then goes over whatever network is the default). Never throws.
+         */
+        @Suppress("DEPRECATION")
+        fun openOnWifi(ctx: Context): Pair<Socket, Boolean> {
+            val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return Socket() to true
+            // a VPN reports the Wi-Fi under it as its own transport: count only plain Wi-Fi
+            fun plainWifi(c: NetworkCapabilities?) = c != null &&
+                c.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
+            var sock: Socket? = null
+            return try {
+                val wifi = cm.allNetworks.firstOrNull { plainWifi(cm.getNetworkCapabilities(it)) } ?: return Socket() to false
+                if (Build.VERSION.SDK_INT < 23) {
+                    // Network.bindSocket is API 23; on 21-22 the network's own socket factory makes a socket bound to it
+                    val defaultIsWifi = cm.activeNetworkInfo?.type == ConnectivityManager.TYPE_WIFI
+                    if (!defaultIsWifi) sock = try { wifi.socketFactory.createSocket() } catch (_: Throwable) { null }
+                    return (sock ?: Socket()) to true
+                }
+                sock = Socket()
+                val defaultIsWifi = cm.activeNetwork?.let { plainWifi(cm.getNetworkCapabilities(it)) } == true
+                if (!defaultIsWifi) wifi.bindSocket(sock)
+                sock to true
+            } catch (_: Throwable) { (sock ?: Socket()) to true }  // no ACCESS_NETWORK_STATE, or the network just went: connect as before
+        }
     }
 
     override fun write(data: ByteArray) { out.write(data); out.flush() }
@@ -84,7 +155,7 @@ class TcpTransport(host: String, port: Int) : Transport {
  * time out like the other transports.
  */
 @SuppressLint("MissingPermission")
-class ClassicTransport(mac: String) : Transport {
+class ClassicTransport(mac: String, private val guard: OpenGuard? = null) : Transport {
     override val name = "bt:$mac"
     private val lock = Object()
     private val rx = ByteArrayOutputStream()
@@ -124,9 +195,13 @@ class ClassicTransport(mac: String) : Transport {
         )
         var last: Exception? = null
         for (make in ways) {
+            // a stopped check ends here instead of trying the next way (each connect can take several seconds)
+            if (Thread.currentThread().isInterrupted) guard?.cancel()
+            guard?.stopIfCancelled()
             var s: BluetoothSocket? = null
-            try { s = make(); s.connect(); return s } catch (e: Exception) {
+            try { s = make(); guard?.track(s); s.connect(); guard?.track(null); return s } catch (e: Exception) {
                 last = e; try { s?.close() } catch (_: Exception) { }
+                guard?.stopIfCancelled()
             }
         }
         throw IllegalStateException("can't open the Bluetooth adapter (is it paired and switched on?): ${last?.message ?: last}")
@@ -179,6 +254,7 @@ class BleTransport(ctx: Context, mac: String) : Transport {
     private val ready = CountDownLatch(1)
     @Volatile private var failure: String? = null
     @Volatile private var writeDone: CountDownLatch? = null
+    @Volatile private var discoveryRetried = false
 
     private val cb = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, state: Int) {
@@ -187,6 +263,12 @@ class BleTransport(ctx: Context, mac: String) : Transport {
         }
 
         override fun onServicesDiscovered(g: BluetoothGatt, status: Int) {
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                // discovery often fails once right after connecting on older stacks: try once more, then give up
+                // with the dropped-link wording (a failed discovery says nothing about the adapter's characteristics)
+                if (!discoveryRetried) { discoveryRetried = true; if (try { g.discoverServices() } catch (_: Exception) { false }) return }
+                failure = "BLE disconnected (status $status)"; ready.countDown(); return
+            }
             val pair = pickCharacteristics(g)
             if (pair == null) { failure = "no serial-like characteristic pair"; ready.countDown(); return }
             val (notify, write) = pair
@@ -217,11 +299,17 @@ class BleTransport(ctx: Context, mac: String) : Transport {
     }
 
     init {
-        val dev: BluetoothDevice = BluetoothAdapter.getDefaultAdapter()?.getRemoteDevice(mac.uppercase())
-            ?: throw IllegalStateException("no Bluetooth adapter")
+        val ad = BluetoothAdapter.getDefaultAdapter() ?: throw IllegalStateException("no Bluetooth adapter")
+        // with Bluetooth off connectGatt fails without a callback: say so now instead of timing out
+        if (!ad.isEnabled) throw IllegalStateException("Bluetooth is off")
+        val dev: BluetoothDevice = ad.getRemoteDevice(mac.uppercase())
         gatt = if (Build.VERSION.SDK_INT >= 23) dev.connectGatt(ctx, false, cb, BluetoothDevice.TRANSPORT_LE)
         else dev.connectGatt(ctx, false, cb)
-        if (!ready.await(20, TimeUnit.SECONDS)) { close(); throw IllegalStateException("BLE connect timeout") }
+        if (gatt == null) throw IllegalStateException("can't start a Bluetooth LE connection. Turn Bluetooth off and on, then try again")
+        // close the GATT on any way out (a timeout, or a stopped check interrupting the wait), or it stays open
+        // in the background, can still connect, and then holds the adapter
+        val inTime = try { ready.await(20, TimeUnit.SECONDS) } catch (e: Throwable) { close(); throw e }
+        if (!inTime) { close(); throw IllegalStateException("BLE connect timeout") }
         failure?.let { close(); throw IllegalStateException(it) }
     }
 

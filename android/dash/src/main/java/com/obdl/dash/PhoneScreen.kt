@@ -28,16 +28,8 @@ abstract class PhoneScreen : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
-        ui = Ui(this)
-        window.setBackgroundDrawable(ui.windowBackground())
-        @Suppress("DEPRECATION")
-        window.statusBarColor = ui.c.bg
-        @Suppress("DEPRECATION")
-        window.navigationBarColor = ui.c.bg
-        if (!Ui.isNight(this) && android.os.Build.VERSION.SDK_INT >= 23) {
-            @Suppress("DEPRECATION")
-            window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        }
+        shownSize = sizeOf(resources.configuration)
+        paintWindow()
         col = ui.column(16, 12)
         val scroll = ScrollView(this).apply { addView(col); isFillViewport = true }
         // edge-to-edge on new Android: keep content clear of the status and navigation bars
@@ -49,11 +41,47 @@ abstract class PhoneScreen : Activity() {
         setContentView(scroll)
     }
 
-    /** Light/dark switched while open: rebuild with the new palette. */
+    /** Picks the palette for the current light/dark setting and colours the window and system bars with it. */
+    private fun paintWindow() {
+        ui = Ui(this)
+        window.setBackgroundDrawable(ui.windowBackground())
+        @Suppress("DEPRECATION")
+        window.statusBarColor = ui.c.bg
+        @Suppress("DEPRECATION")
+        window.navigationBarColor = ui.c.bg
+        if (android.os.Build.VERSION.SDK_INT >= 23) {
+            @Suppress("DEPRECATION")
+            window.decorView.systemUiVisibility = if (Ui.isNight(this)) 0 else View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        }
+    }
+
+    /**
+     * True for a screen that holds state a recreate would lose (a wizard step, a running check): a light/dark
+     * switch then repaints it in place. Other screens are recreated.
+     */
+    protected open val repaintInPlace = false
+
+    /** The screen size and orientation the content was last built for. */
+    private var shownSize = Triple(0, 0, 0)
+
+    private fun sizeOf(cfg: android.content.res.Configuration) = Triple(cfg.screenWidthDp, cfg.screenHeightDp, cfg.orientation)
+
+    /**
+     * The screens handle config changes themselves (see the manifest), so rotating does not recreate them.
+     * Light/dark switched: rebuild with the new palette. Size or orientation changed: lay the screen out again
+     * with [onScreenSizeChanged], so the home tiles go from 2 to 4 per row when the screen turns wide.
+     */
     override fun onConfigurationChanged(cfg: android.content.res.Configuration) {
         super.onConfigurationChanged(cfg)
-        if (Ui.isNight(this) != (ui.c === Ui.DARK)) recreate()
+        val sizeChanged = sizeOf(cfg) != shownSize
+        shownSize = sizeOf(cfg)
+        if (Ui.isNight(this) != (ui.c === Ui.DARK)) {
+            if (repaintInPlace) { paintWindow(); redrawNow() } else recreate()
+        } else if (sizeChanged) onScreenSizeChanged()
     }
+
+    /** The screen was rotated or resized. Redraws, so the layout fits; a screen with typed, unsaved fields may keep them instead. */
+    protected open fun onScreenSizeChanged() = redrawNow()
 
     private val tick = object : Runnable {
         override fun run() { onTick(); if (refreshMs > 0) main.postDelayed(this, refreshMs) }
@@ -99,6 +127,18 @@ abstract class PhoneScreen : Activity() {
             isClickable = true; isFocusable = true
             setOnClickListener { onClick() }
         }
+    }
+
+    /**
+     * The Bluetooth permission card: why it is needed and an Allow button, or, once Android has stopped asking,
+     * how to switch it on in app settings with a button that opens them. [denied] adds a line saying it wasn't given.
+     */
+    protected fun permissionCard(denied: Boolean = false, onAllow: () -> Unit): View = with(ui) {
+        if (Connection.permissionBlocked(this@PhoneScreen, forScan = true))
+            card(title("Bluetooth permission is off"), muted(Connection.permissionBlockedText()), space(10),
+                button("Open app settings", Ui.Kind.PRIMARY) { Connection.openAppSettings(this@PhoneScreen) })
+        else card(muted(Connection.permissionWhy() + if (denied) "\nThe permission wasn't given. Tap Allow, then choose Allow in the dialog." else ""),
+            space(10), button("Allow", Ui.Kind.PRIMARY) { onAllow() })
     }
 
     companion object {
