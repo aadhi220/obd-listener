@@ -104,7 +104,13 @@ class MainActivity : Activity() {
         (if (name == "latest") files.firstOrNull() else files.firstOrNull { it.name == name })?.let { startReplay(it) }
     }
 
-    private fun startHeadUnit() { started = true; restartPoller(); startSync(); checkForUpdate() }
+    private fun startHeadUnit() {
+        started = true
+        Connection.hold(HOLDER)
+        // another part of the build may have the link up already: starting over would only lose a few seconds of the drive
+        if (!Connection.on) restartPoller()
+        startSync(); checkForUpdate()
+    }
 
     /** Lets the build's extensions start their work (the GitHub build's quiet update check rings the status dot). */
     private fun checkForUpdate() { Extensions.started(this) { if (::dash.isInitialized) dash.invalidate() } }
@@ -214,6 +220,8 @@ class MainActivity : Activity() {
         Store.version++
     }
 
+    private companion object { const val HOLDER = "dashboard" }
+
     /** Set while the app waits for the user to allow the permission in app settings; resuming then connects. */
     private var waitingForPermission = false
 
@@ -250,7 +258,7 @@ class MainActivity : Activity() {
         // only a head unit that actually started owns the connection; a launch that just hands over to the phone
         // screens must not cut the link they open
         endScan()
-        if (started && !phoneDash) { Connection.disconnect(); Recorder.stop() }
+        if (started && !phoneDash) Connection.letGo(HOLDER)
         // a replay leaves nothing behind: no replay clock, and the phone's link comes back if the replay cut it
         endReplay()
         if (phoneDash && resumeLive && !Connection.on) Connection.reconnect(applicationContext)

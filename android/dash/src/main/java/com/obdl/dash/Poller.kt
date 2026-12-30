@@ -97,7 +97,7 @@ class Poller(private val ctx: Context) : Thread("obd-poller") {
         while (!stopFlag) {
             serviceCommands(elm)
             val want = HashMap<Int, Double>()
-            for ((cid, hz) in Store.wanted) for (p in Channels.rawInputs(listOf(cid))) if (p in sup) want[p] = maxOf(want[p] ?: 0.0, hz)
+            for ((cid, hz) in Store.wanted.entries + Store.shared.entries) for (p in Channels.rawInputs(listOf(cid))) if (p in sup) want[p] = maxOf(want[p] ?: 0.0, hz)
             // while recording, always log a core set at 1 Hz so the file is complete whatever page is on screen
             if (Recorder.recording) for (p in RECORD_BASELINE) if (p in sup) want[p] = maxOf(want[p] ?: 0.0, 1.0)
             if (want.isEmpty()) for ((p, hz) in KEEPALIVE) if (p in sup) want[p] = hz

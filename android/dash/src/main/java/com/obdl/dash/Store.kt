@@ -33,6 +33,8 @@ object Store {
     @Volatile var dtcError: String? = null
     /** channel id -> wanted Hz, set by the view for the visible page. */
     @Volatile var wanted: Map<String, Double> = emptyMap()
+    /** channel id -> wanted Hz, for a part of the build that shows values outside the app's own screens. */
+    @Volatile var shared: Map<String, Double> = emptyMap()
 
     /** During a replay, the recording's clock (so charts show the recorded time window at any speed). */
     @Volatile var clock: (() -> Double)? = null

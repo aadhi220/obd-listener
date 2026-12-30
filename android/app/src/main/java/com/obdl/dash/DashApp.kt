@@ -5,11 +5,12 @@ import android.app.Application
 import android.content.Context
 import android.os.Bundle
 
-/** The GitHub build: the shared app plus the in-app updater, which checks this repo's GitHub releases. */
+/** The GitHub build: the shared app plus the in-app updater, which checks this repo's GitHub releases, and live values for other apps. */
 class DashApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Extensions.add(UpdaterExtension)
+        Extensions.add(LiveShare)
     }
 }
 

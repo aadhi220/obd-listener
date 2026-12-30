@@ -357,6 +357,13 @@ A build adds its own parts to the shared screens through `Extension` (`dash/.../
 `Application` class. The updater is one: `app/.../DashApp.kt` registers it, and the screens call its hooks for the
 daily check, the update notice and the App updates panel.
 
+### Live values for other apps
+
+Another app on the same head unit, such as a launcher, can show live values. The user allows each app once
+(`ShareActivity`), and can stop it in settings. While an app is listening, OBD Dash connects to the adapter and
+records the drive as usual, also without its dashboard on the screen. The protocol (a bound service and a
+Messenger) is described at the top of `app/.../LiveShare.kt`. Head-unit mode only.
+
 | File | Module | Role |
 |---|---|---|
 | `Transport.kt` | obd | BLE (FFF0/FFF1/FFF2 and other clone layouts, 20-byte writes), classic Bluetooth (SPP over RFCOMM, with fallbacks for clones) and TCP pipes |

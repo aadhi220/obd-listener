@@ -17,6 +17,14 @@ object Connection {
     /** True from connect() until disconnect(), whatever state the link is in (connecting, waiting, live, error). */
     val on: Boolean get() = poller?.let { it.isAlive && !it.stopFlag } == true
 
+    /** What needs the link to stay up on a head unit: the dashboard, or another part of the build. */
+    private val holders = HashSet<String>()
+
+    @Synchronized fun hold(who: String) { holders.add(who) }
+
+    /** Ends the link once nothing needs it any more. */
+    @Synchronized fun letGo(who: String) { if (holders.remove(who) && holders.isEmpty()) disconnect() }
+
     /** Connects if not connected yet. */
     @Synchronized fun connect(ctx: Context) { if (!on) reconnect(ctx) }
 
